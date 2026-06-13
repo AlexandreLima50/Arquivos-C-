@@ -232,7 +232,8 @@ public partial class FrmMdiMain : Form
             NewSeparator(),
             NewItem("mnuLancamentoProducao", "Lançamento de Produção"),
             NewItem("opPCP", "PCP"),
-            NewItem("opFormula", "Fórmula", OnFormulaClick)
+            NewItem("opFormula", "Fórmula", OnFormulaClick),
+            NewItem("opPlanoProducao", "Plano Produção Compostos", OnPlanoProducaoClick)
         );
         // ─── 6. Comercial / Vendas ──────────────────────────────────
         var mnuComercial = NewMenu("mnuComercial", "&Comercial", null,
@@ -355,6 +356,7 @@ public partial class FrmMdiMain : Form
     private void OnPedidoClick(object? sender, EventArgs e) => AbrirJanela<FrmCmPedido>();
     private void OnNotaFiscalClick(object? sender, EventArgs e) => AbrirJanela<FrmCmNF>();
     private void OnFormulaClick(object? sender, EventArgs e) => AbrirJanela<FrmEpFormula>();
+    private void OnPlanoProducaoClick(object? sender, EventArgs e) => AbrirJanela<FrmEpPlaCom>();
     #endregion
 
     #region Handlers de Temas
