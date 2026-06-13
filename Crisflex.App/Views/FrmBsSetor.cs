@@ -14,12 +14,6 @@ public partial class FrmBsSetor : Form
         _currentTheme = ThemeManager.LoadTheme();
         InitializeComponent();
         WireUpEvents();
-        ApplyTheme();
-        WindowState = FormWindowState.Normal;
-        Size = new Size(520, 300);
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(30, 30);
-        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += (_, _) => LoadEmpresa();
     }
 
@@ -37,7 +31,6 @@ public partial class FrmBsSetor : Form
         txtCdSet.LostFocus += (_, _) => BuscarSetor();
         txtDscSet.GotFocus += (_, _) => txtDscSet.SelectAll();
         KeyPress += (_, e) => { if (e.KeyChar == 13) { SendKeys.Send("{TAB}"); e.Handled = true; } };
-        MdiParent = Application.OpenForms.OfType<FrmMdiMain>().FirstOrDefault();
     }
 
     private void LoadEmpresa()

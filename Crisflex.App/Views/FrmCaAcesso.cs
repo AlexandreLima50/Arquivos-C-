@@ -27,6 +27,7 @@ public partial class FrmCaAcesso : Form
 
     private int _tentativas = 0;
     private ThemeManager.ThemeType _currentTheme;
+    private bool _abrindoMdi;
 
     public FrmCaAcesso()
     {
@@ -94,8 +95,8 @@ public partial class FrmCaAcesso : Form
         // Impede fechar pelo [X] (botão de controle) — igual QueryUnload
         FormClosing += (_, e) =>
         {
-            if (e.CloseReason == CloseReason.UserClosing)
-                e.Cancel = true; // não permite fechar pelo X, só pelo botão Sair
+            if (e.CloseReason == CloseReason.UserClosing && !_abrindoMdi)
+                Application.Exit();
         };
 
         ResumeLayout(false);
@@ -199,10 +200,11 @@ public partial class FrmCaAcesso : Form
             Name = "btnOk",
             Text = "OK",
             Font = new Font("Tahoma", 8.25f, FontStyle.Bold),
-            Location = new Point(24, 190),
+            Location = new Point(66, 190),
             Size = new Size(140, 36),
-            FlatStyle = FlatStyle.Standard,
+            FlatStyle = FlatStyle.Flat,
         };
+        btnOk.FlatAppearance.BorderSize = 1;
         btnOk.Click += (_, _) => Autenticar();
 
         //
@@ -213,10 +215,11 @@ public partial class FrmCaAcesso : Form
             Name = "btnSair",
             Text = "Sair",
             Font = new Font("Tahoma", 8.25f, FontStyle.Bold),
-            Location = new Point(180, 190),
+            Location = new Point(214, 190),
             Size = new Size(140, 36),
-            FlatStyle = FlatStyle.Standard,
+            FlatStyle = FlatStyle.Flat,
         };
+        btnSair.FlatAppearance.BorderSize = 1;
         btnSair.Click += (_, _) => Application.Exit();
 
         //
@@ -418,7 +421,7 @@ public partial class FrmCaAcesso : Form
         mdi.Show();
 
         // Fecha a tela de login após abrir o MDI
-        Close();
+        _abrindoMdi = true;
     }
 
     #endregion

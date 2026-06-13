@@ -55,10 +55,8 @@ public partial class FrmCmPedido : Form
         MinimizeBox = true;
         ShowInTaskbar = false;
         KeyPreview = true;
-        StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(1100, 760);
         Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
-        MdiParent = Application.OpenForms.OfType<FrmMdiMain>().FirstOrDefault();
         KeyPress += (_, e) =>
         {
             if (e.KeyChar == 13)
@@ -75,13 +73,8 @@ public partial class FrmCmPedido : Form
         BuildStatusBar();
         ApplyThemeNow();
 
-        WindowState = FormWindowState.Normal;
-        Size = new Size(1100, 760);
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(30, 30);
         Shown += (_, _) =>
         {
-            WindowState = FormWindowState.Maximized;
             ApplyThemeNow();
             txtNumPed.Focus();
             CarregarGrid();

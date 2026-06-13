@@ -66,13 +66,7 @@ public partial class FrmBsEmp : Form
         InitializeTributosFrame();
         InitializeGridFrame();
         InitializeStatusBar();
-        ApplyTheme();
         // Carrega grid após todos os controles estarem prontos
-        WindowState = FormWindowState.Normal;
-        Size = new Size(1000, 780);
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(30, 30);
-        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += (_, _) => CarregarGrid();
     }
 
@@ -88,12 +82,10 @@ public partial class FrmBsEmp : Form
         ControlBox = true;
         ShowInTaskbar = false;
         KeyPreview = true;
-        StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(1000, 780);
         Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
 
         // MDI Child
-        MdiParent = Application.OpenForms.OfType<FrmMdiMain>().FirstOrDefault();
 
         // Uppercase automático (equiv Form_KeyPress)
         KeyPress += (_, e) => { e.KeyChar = char.ToUpperInvariant(e.KeyChar); };

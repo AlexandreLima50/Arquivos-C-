@@ -14,12 +14,6 @@ public partial class FrmBsUndMed : Form
         _currentTheme = ThemeManager.LoadTheme();
         InitializeComponent();
         WireUpEvents();
-        ApplyTheme();
-        WindowState = FormWindowState.Normal;
-        Size = new Size(460, 260);
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(30, 30);
-        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += (_, _) => txtCdUndMed.Focus();
     }
 
@@ -37,7 +31,6 @@ public partial class FrmBsUndMed : Form
         txtCdUndMed.LostFocus += (_, _) => Buscar();
         txtDscUndMed.GotFocus += (_, _) => txtDscUndMed.SelectAll();
         KeyPress += (_, e) => { if (e.KeyChar == 13) { SendKeys.Send("{TAB}"); e.Handled = true; } };
-        MdiParent = Application.OpenForms.OfType<FrmMdiMain>().FirstOrDefault();
     }
 
     private void Buscar()

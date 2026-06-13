@@ -46,12 +46,6 @@ public partial class FrmEpFormula : Form
         BuildFrameDetalhe();
         BuildGrid();
         BuildStatusBar();
-        ApplyTheme();
-        WindowState = FormWindowState.Normal;
-        Size = new Size(1100, 760);
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(30, 30);
-        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += async (_, _) =>
         {
             await CarregarCompostos();
@@ -71,10 +65,8 @@ public partial class FrmEpFormula : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         ControlBox = true; MaximizeBox = true; MinimizeBox = true;
         ShowInTaskbar = false; KeyPreview = true;
-        StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(1100, 760);
         Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
-        MdiParent = Application.OpenForms.OfType<FrmMdiMain>().FirstOrDefault();
         KeyPress += (_, e) => { if (e.KeyChar == 13) { SendKeys.Send("{TAB}"); e.Handled = true; } };
         ResumeLayout(false); PerformLayout();
     }
@@ -274,7 +266,7 @@ public partial class FrmEpFormula : Form
         catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
     }
 
-    private void GravarComposto()
+    private async void GravarComposto()
     {
         if (string.IsNullOrWhiteSpace(cbCdCp.Text)) { stbLabel.Text = "Informe o Composto"; cbCdCp.Focus(); return; }
         try
@@ -289,12 +281,12 @@ public partial class FrmEpFormula : Form
             };
             _repo.GravarComposto(c);
             stbLabel.Text = "Composto gravado com sucesso.";
-            CarregarCompostos();
+            await CarregarCompostos();
         }
         catch (Exception ex) { stbLabel.Text = "Erro ao gravar: " + ex.Message; }
     }
 
-    private void ExcluirComposto()
+    private async void ExcluirComposto()
     {
         if (string.IsNullOrWhiteSpace(cbCdCp.Text)) return;
         try
@@ -302,7 +294,7 @@ public partial class FrmEpFormula : Form
             _repo.ExcluirComposto(cbCdCp.Text.Trim());
             stbLabel.Text = "Composto excluído.";
             LimparTela();
-            CarregarCompostos();
+            await CarregarCompostos();
         }
         catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
     }

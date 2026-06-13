@@ -25,12 +25,6 @@ public partial class FrmEpPlaCom : Form
         InitializeComponent();
         ConfigurarColunasGrids();
         VincularEventos();
-        ApplyTheme();
-        WindowState = FormWindowState.Normal;
-        Size = new Size(1120, 680);
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(30, 30);
-        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += async (_, _) =>
         {
             await CarregarPlanos();

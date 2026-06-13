@@ -1,3 +1,4 @@
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace Crisflex.App.Services;
@@ -11,10 +12,35 @@ namespace Crisflex.App.Services;
 /// </summary>
 public static class ThemeManager
 {
+    private static readonly Dictionary<Form, ThemeType> HookedForms = new();
+    private static readonly HashSet<Control> DarkGroupBoxes = [];
+    private static readonly HashSet<Control> DarkTabControls = [];
+    private static readonly HashSet<Control> DarkStatusStrips = [];
+    private static readonly HashSet<Control> DarkMdiClients = [];
+
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref bool attrValue, int attrSize);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint GetWindowLongPtr(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint SetWindowLongPtr(IntPtr hWnd, int nIndex, nint dwNewLong);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    private const int GWL_STYLE = -16;
+    private const int GWL_EXSTYLE = -20;
+    private const long WS_BORDER = 0x00800000L;
+    private const long WS_EX_CLIENTEDGE = 0x00000200L;
+    private const long WS_EX_WINDOWEDGE = 0x00000100L;
+    private const long WS_EX_STATICEDGE = 0x00020000L;
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOZORDER = 0x0004;
+    private const uint SWP_FRAMECHANGED = 0x0020;
+
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_CAPTION_COLOR = 35;
     private const int DWMWA_BORDER_COLOR = 34;
@@ -27,16 +53,62 @@ public static class ThemeManager
         {
             var hwnd = form.Handle;
             if (hwnd == IntPtr.Zero) return;
-            int captionColor = theme.BackColor.ToArgb() & 0xFFFFFF;
-            DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref captionColor, sizeof(int));
-            int borderColor = theme.MenuBorderColor.ToArgb() & 0xFFFFFF;
-            DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
-            int textColor = theme.ForeColor.ToArgb() & 0xFFFFFF;
-            DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ref textColor, sizeof(int));
-            bool darkMode = theme == Dark;
+            bool darkMode = theme != Light;
             DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(bool));
+            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref darkMode, sizeof(bool));
+
+            int captionColor = ColorTranslator.ToWin32(theme.BackColor);
+            DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref captionColor, sizeof(int));
+            int borderColor = ColorTranslator.ToWin32(theme.MenuBorderColor);
+            DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
+            int textColor = ColorTranslator.ToWin32(theme.ForeColor);
+            DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ref textColor, sizeof(int));
         }
         catch { }
+    }
+
+    private static void ApplyDwmTitleBarLater(Form form, ThemeColors theme)
+    {
+        if (form.IsDisposed) return;
+        try
+        {
+            form.BeginInvoke(new Action(() =>
+            {
+                if (!form.IsDisposed)
+                {
+                    ApplyDwmTitleBar(form, theme);
+                    form.Invalidate(true);
+                }
+            }));
+        }
+        catch { }
+    }
+
+    private static void EnsureTitleBarHooks(Form form)
+    {
+        if (HookedForms.ContainsKey(form)) return;
+
+        HookedForms[form] = LoadTheme();
+
+        form.HandleCreated += (_, _) =>
+        {
+            if (HookedForms.TryGetValue(form, out var themeType))
+                ApplyDwmTitleBarLater(form, GetTheme(themeType));
+        };
+
+        form.Shown += (_, _) =>
+        {
+            if (HookedForms.TryGetValue(form, out var themeType))
+                ApplyDwmTitleBarLater(form, GetTheme(themeType));
+        };
+
+        form.SizeChanged += (_, _) =>
+        {
+            if (HookedForms.TryGetValue(form, out var themeType))
+                ApplyDwmTitleBarLater(form, GetTheme(themeType));
+        };
+
+        form.FormClosed += (_, _) => HookedForms.Remove(form);
     }
 
     public enum ThemeType { Light, Dark, Custom }
@@ -144,11 +216,20 @@ public static class ThemeManager
     public static void ApplyTheme(Form form, ThemeType themeType)
     {
         var theme = GetTheme(themeType);
+        EnsureTitleBarHooks(form);
+        HookedForms[form] = themeType;
         ApplyDwmTitleBar(form, theme);
         ApplyThemeToForm(form, theme);
+        ApplyDwmTitleBarLater(form, theme);
         if (form is Form { IsMdiContainer: true } mdiParent)
             foreach (Form child in mdiParent.MdiChildren)
-            { ApplyDwmTitleBar(child, theme); ApplyThemeToForm(child, theme); }
+            {
+                EnsureTitleBarHooks(child);
+                HookedForms[child] = themeType;
+                ApplyDwmTitleBar(child, theme);
+                ApplyThemeToForm(child, theme);
+                ApplyDwmTitleBarLater(child, theme);
+            }
     }
 
     private static void ApplyThemeToForm(Control control, ThemeColors theme)
@@ -162,7 +243,23 @@ public static class ThemeManager
                 menuStrip.Renderer = new ThemeMenuRenderer(theme);
                 ApplyThemeToMenuItems(menuStrip.Items, theme); break;
             case StatusStrip statusStrip:
-                statusStrip.BackColor = theme.StatusBackColor; statusStrip.ForeColor = theme.StatusForeColor; break;
+                statusStrip.BackColor = theme.StatusBackColor; statusStrip.ForeColor = theme.StatusForeColor;
+                if (theme == Dark)
+                {
+                    foreach (ToolStripItem item in statusStrip.Items)
+                    {
+                        item.ForeColor = theme.StatusForeColor;
+                        item.BackColor = theme.StatusBackColor;
+                        if (item is ToolStripStatusLabel label)
+                            label.BorderSides = ToolStripStatusLabelBorderSides.None;
+                    }
+                    HookDarkStatusStripPaint(statusStrip, theme);
+                }
+                break;
+            case ToolStrip toolStrip:
+                toolStrip.BackColor = GetToolStripBackColor(theme); toolStrip.ForeColor = GetToolStripForeColor(theme);
+                toolStrip.Renderer = new ThemeMenuRenderer(theme);
+                ApplyThemeToToolStripItems(toolStrip.Items, theme); break;
             case TextBox textBox:
                 textBox.BorderStyle = BorderStyle.FixedSingle;
                 if (!textBox.ReadOnly)
@@ -176,16 +273,36 @@ public static class ThemeManager
                 break;
             case GroupBox groupBox:
                 groupBox.FlatStyle = FlatStyle.Flat;
-                groupBox.BackColor = theme.BackColor; groupBox.ForeColor = theme.ForeColor; break;
+                groupBox.BackColor = theme.BackColor; groupBox.ForeColor = theme.ForeColor;
+                if (theme == Dark) HookDarkGroupBoxPaint(groupBox, theme);
+                break;
+            case TabControl tabControl:
+                tabControl.BackColor = theme.BackColor; tabControl.ForeColor = theme.ForeColor;
+                if (theme == Dark) HookDarkTabControlPaint(tabControl, theme);
+                break;
+            case TabPage tabPage:
+                tabPage.BackColor = theme.BackColor; tabPage.ForeColor = theme.ForeColor; break;
             case Panel panel:
                 panel.BackColor = theme.BackColor; panel.ForeColor = theme.ForeColor; break;
             case Button button:
                 button.FlatStyle = FlatStyle.Flat;
-                button.BackColor = theme.BackColor; button.ForeColor = theme.ForeColor; break;
+                button.BackColor = theme.BackColor; button.ForeColor = theme.ForeColor;
+                if (theme == Dark)
+                {
+                    button.FlatAppearance.BorderColor = theme.MenuBorderColor;
+                    button.FlatAppearance.MouseOverBackColor = theme.MenuBackColor;
+                    button.FlatAppearance.MouseDownBackColor = theme.DropDownBackColor;
+                }
+                break;
             case DataGridView dataGrid:
                 dataGrid.BorderStyle = BorderStyle.FixedSingle;
                 dataGrid.BackgroundColor = theme.DataGridBackColor;
                 dataGrid.GridColor = theme.DataGridGridColor;
+                if (theme == Dark)
+                {
+                    dataGrid.BorderStyle = BorderStyle.None;
+                    dataGrid.AdvancedCellBorderStyle.All = DataGridViewAdvancedCellBorderStyle.Single;
+                }
                 dataGrid.DefaultCellStyle.BackColor = theme.DataGridBackColor;
                 dataGrid.DefaultCellStyle.ForeColor = theme.DataGridForeColor;
                 dataGrid.DefaultCellStyle.SelectionBackColor = theme.DataGridSelectionBackColor;
@@ -205,8 +322,158 @@ public static class ThemeManager
                 { control.BackColor = theme.BackColor; control.ForeColor = theme.ForeColor; }
                 break;
         }
-        if (control is MdiClient mdiClient) mdiClient.BackColor = theme.MdiClientBackColor;
+        if (control is MdiClient mdiClient)
+        {
+            mdiClient.BackColor = theme.MdiClientBackColor;
+            if (theme == Dark)
+            {
+                RemoveNativeMdiClientBorder(mdiClient);
+                HookDarkMdiClientPaint(mdiClient, theme);
+            }
+        }
         foreach (Control child in control.Controls) ApplyThemeToForm(child, theme);
+    }
+
+    private static void HookDarkStatusStripPaint(StatusStrip statusStrip, ThemeColors theme)
+    {
+        if (!DarkStatusStrips.Add(statusStrip))
+            return;
+
+        statusStrip.Paint += (_, e) =>
+        {
+            var colors = GetTheme(LoadTheme());
+            if (colors != Dark)
+                return;
+
+            using var pen = new Pen(colors.MenuBorderColor);
+            e.Graphics.DrawLine(pen, 0, 0, statusStrip.Width, 0);
+            foreach (ToolStripItem item in statusStrip.Items)
+            {
+                if (item.Bounds.Left <= 0)
+                    continue;
+
+                e.Graphics.DrawLine(pen, item.Bounds.Left - 2, 3, item.Bounds.Left - 2, statusStrip.Height - 4);
+            }
+        };
+
+        statusStrip.Disposed += (_, _) => DarkStatusStrips.Remove(statusStrip);
+    }
+
+    private static void RemoveNativeMdiClientBorder(MdiClient mdiClient)
+    {
+        if (!mdiClient.IsHandleCreated)
+            return;
+
+        var style = GetWindowLongPtr(mdiClient.Handle, GWL_STYLE);
+        var exStyle = GetWindowLongPtr(mdiClient.Handle, GWL_EXSTYLE);
+        var newStyle = new nint(style.ToInt64() & ~WS_BORDER);
+        var newExStyle = new nint(exStyle.ToInt64() & ~(WS_EX_CLIENTEDGE | WS_EX_WINDOWEDGE | WS_EX_STATICEDGE));
+
+        if (newStyle != style)
+            SetWindowLongPtr(mdiClient.Handle, GWL_STYLE, newStyle);
+        if (newExStyle != exStyle)
+            SetWindowLongPtr(mdiClient.Handle, GWL_EXSTYLE, newExStyle);
+
+        SetWindowPos(mdiClient.Handle, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    }
+
+    private static void HookDarkMdiClientPaint(MdiClient mdiClient, ThemeColors theme)
+    {
+        if (!DarkMdiClients.Add(mdiClient))
+            return;
+
+        RemoveNativeMdiClientBorder(mdiClient);
+        try
+        {
+            mdiClient.BeginInvoke(new Action(() =>
+            {
+                RemoveNativeMdiClientBorder(mdiClient);
+                mdiClient.Invalidate();
+            }));
+        }
+        catch { }
+
+        mdiClient.HandleCreated += (_, _) =>
+        {
+            RemoveNativeMdiClientBorder(mdiClient);
+            try
+            {
+                mdiClient.BeginInvoke(new Action(() =>
+                {
+                    RemoveNativeMdiClientBorder(mdiClient);
+                    mdiClient.Invalidate();
+                }));
+            }
+            catch { }
+        };
+
+        mdiClient.Paint += (_, e) =>
+        {
+            var colors = GetTheme(LoadTheme());
+            if (colors != Dark)
+                return;
+
+            using var pen = new Pen(colors.MenuBorderColor);
+            e.Graphics.DrawRectangle(pen, 0, 0, mdiClient.Width - 1, mdiClient.Height - 1);
+        };
+
+        mdiClient.Disposed += (_, _) => DarkMdiClients.Remove(mdiClient);
+    }
+
+    private static void HookDarkGroupBoxPaint(GroupBox groupBox, ThemeColors theme)
+    {
+        if (!DarkGroupBoxes.Add(groupBox))
+            return;
+
+        groupBox.Paint += (_, e) =>
+        {
+            var colors = GetTheme(LoadTheme());
+            if (colors != Dark)
+                return;
+
+            e.Graphics.Clear(colors.BackColor);
+            var textSize = TextRenderer.MeasureText(groupBox.Text, groupBox.Font);
+            var textBounds = new Rectangle(8, 0, textSize.Width, textSize.Height);
+            var borderTop = textBounds.Height / 2;
+            var borderBounds = new Rectangle(0, borderTop, groupBox.Width - 1, groupBox.Height - borderTop - 1);
+
+            using var borderPen = new Pen(colors.MenuBorderColor);
+            e.Graphics.DrawRectangle(borderPen, borderBounds);
+            TextRenderer.DrawText(e.Graphics, groupBox.Text, groupBox.Font, textBounds, colors.ForeColor, colors.BackColor);
+        };
+
+        groupBox.Disposed += (_, _) => DarkGroupBoxes.Remove(groupBox);
+    }
+
+    private static void HookDarkTabControlPaint(TabControl tabControl, ThemeColors theme)
+    {
+        if (!DarkTabControls.Add(tabControl))
+            return;
+
+        tabControl.DrawMode = TabDrawMode.OwnerDrawFixed;
+        tabControl.DrawItem += (_, e) =>
+        {
+            var colors = GetTheme(LoadTheme());
+            var isDark = colors == Dark;
+            var tabPage = tabControl.TabPages[e.Index];
+            var selected = e.Index == tabControl.SelectedIndex;
+            var backColor = isDark
+                ? selected ? colors.BackColor : colors.MenuBackColor
+                : tabPage.BackColor;
+            var foreColor = isDark ? colors.ForeColor : tabPage.ForeColor;
+
+            using var backBrush = new SolidBrush(backColor);
+            e.Graphics.FillRectangle(backBrush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, tabPage.Text, tabControl.Font, e.Bounds, foreColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            if (isDark)
+            {
+                using var borderPen = new Pen(colors.MenuBorderColor);
+                e.Graphics.DrawRectangle(borderPen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
+            }
+        };
+
+        tabControl.Disposed += (_, _) => DarkTabControls.Remove(tabControl);
     }
 
     private static void ApplyThemeToMenuItems(ToolStripItemCollection items, ThemeColors theme)
@@ -218,6 +485,34 @@ public static class ThemeManager
                 ApplyThemeToMenuItems(menuItem.DropDownItems, theme);
         }
     }
+
+    private static void ApplyThemeToToolStripItems(ToolStripItemCollection items, ThemeColors theme)
+    {
+        var itemBackColor = GetToolStripButtonBackColor(theme);
+        var itemForeColor = GetToolStripForeColor(theme);
+
+        foreach (ToolStripItem item in items)
+        {
+            item.BackColor = itemBackColor;
+            item.ForeColor = itemForeColor;
+            if (item is ToolStripButton button)
+            {
+                button.BackColor = itemBackColor;
+                button.ForeColor = itemForeColor;
+            }
+            if (item is ToolStripDropDownItem dropDownItem && dropDownItem.DropDownItems.Count > 0)
+                ApplyThemeToToolStripItems(dropDownItem.DropDownItems, theme);
+        }
+    }
+
+    internal static Color GetToolStripBackColor(ThemeColors theme) =>
+        theme.MenuBackColor;
+
+    internal static Color GetToolStripButtonBackColor(ThemeColors theme) =>
+        theme.MenuBackColor;
+
+    internal static Color GetToolStripForeColor(ThemeColors theme) =>
+        theme.MenuForeColor;
 
     public static ThemeColors GetTheme(ThemeType themeType) => themeType switch
     { ThemeType.Dark => Dark, ThemeType.Custom => Custom, _ => Light };
@@ -281,8 +576,88 @@ internal sealed class ThemeMenuRenderer : ToolStripProfessionalRenderer
 {
     private readonly ThemeColors _theme;
     public ThemeMenuRenderer(ThemeColors theme) : base(new ThemeColorTable(theme)) { _theme = theme; RoundedEdges = false; }
+
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+    {
+        var backColor = e.ToolStrip switch
+        {
+            ToolStripDropDown => _theme.DropDownBackColor,
+            MenuStrip => _theme.MenuBackColor,
+            _ => ThemeManager.GetToolStripBackColor(_theme)
+        };
+        using var b = new SolidBrush(backColor);
+        e.Graphics.FillRectangle(b, e.AffectedBounds);
+    }
+
+    protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
+    {
+        var isDark = _theme == ThemeManager.Dark;
+        var baseColor = ThemeManager.GetToolStripButtonBackColor(_theme);
+        var borderColor = isDark ? Color.FromArgb(100, 108, 120) : _theme.MenuBorderColor;
+        var foreColor = ThemeManager.GetToolStripForeColor(_theme);
+        var fillColor = e.Item.Selected || e.Item.Pressed ? _theme.MenuHighlightColor : baseColor;
+
+        using var brush = new SolidBrush(fillColor);
+        e.Graphics.FillRectangle(brush, new Rectangle(Point.Empty, e.Item.Size));
+
+        using var pen = new Pen(borderColor);
+        e.Graphics.DrawRectangle(pen, 0, 0, e.Item.Width - 1, e.Item.Height - 1);
+
+        e.Item.ForeColor = foreColor;
+    }
+
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+    {
+        if (_theme == ThemeManager.Dark && e.ToolStrip is not MenuStrip)
+            e.TextColor = ThemeManager.GetToolStripForeColor(_theme);
+        else if (_theme == ThemeManager.Dark)
+            e.TextColor = _theme.MenuForeColor;
+
+        base.OnRenderItemText(e);
+    }
+
+    protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
+    {
+        if (_theme == ThemeManager.Dark && e.ToolStrip is MenuStrip && e.Item.Alignment == ToolStripItemAlignment.Right && e.Image is not null)
+        {
+            using var attributes = new ImageAttributes();
+            var image = e.Image;
+            var matrix = new ColorMatrix(new[]
+            {
+                new[] { 0f, 0f, 0f, 0f, 0f },
+                new[] { 0f, 0f, 0f, 0f, 0f },
+                new[] { 0f, 0f, 0f, 0f, 0f },
+                new[] { 0f, 0f, 0f, 1f, 0f },
+                new[] { 1f, 1f, 1f, 0f, 1f }
+            });
+            attributes.SetColorMatrix(matrix);
+            e.Graphics.DrawImage(
+                image,
+                e.ImageRectangle,
+                0,
+                0,
+                image.Width,
+                image.Height,
+                GraphicsUnit.Pixel,
+                attributes);
+            return;
+        }
+
+        base.OnRenderItemImage(e);
+    }
+
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
+        if (e.ToolStrip is not MenuStrip && e.Item is ToolStripButton or ToolStripDropDownButton or ToolStripSplitButton)
+        {
+            var baseColor = ThemeManager.GetToolStripButtonBackColor(_theme);
+            var hoverColor = _theme.MenuHighlightColor;
+            using var b = new SolidBrush(e.Item.Selected || e.Item.Pressed ? hoverColor : baseColor);
+            e.Graphics.FillRectangle(b, new Rectangle(Point.Empty, e.Item.Size));
+            e.Item.ForeColor = ThemeManager.GetToolStripForeColor(_theme);
+            return;
+        }
+
         if (e.Item.Selected || e.Item.Pressed)
         { using var b = new SolidBrush(_theme.MenuHighlightColor); e.Graphics.FillRectangle(b, new Rectangle(Point.Empty, e.Item.Size)); e.Item.ForeColor = _theme.SelectionForeColor; }
         else
@@ -291,7 +666,20 @@ internal sealed class ThemeMenuRenderer : ToolStripProfessionalRenderer
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
     { using var p = new Pen(_theme.SeparatorColor); int y = e.Item.Height / 2; e.Graphics.DrawLine(p, 4, y, e.Item.Width - 4, y); }
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
-    { using var p = new Pen(_theme.MenuBorderColor); e.Graphics.DrawRectangle(p, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1); }
+    {
+        if (e.ToolStrip is MenuStrip)
+        {
+            using var menuBorderPen = new Pen(_theme.MenuBorderColor);
+            e.Graphics.DrawLine(menuBorderPen, 0, e.ToolStrip.Height - 1, e.ToolStrip.Width, e.ToolStrip.Height - 1);
+            return;
+        }
+
+        if (e.ToolStrip is ToolStrip { Parent: Form })
+            return;
+
+        using var borderPen = new Pen(_theme.MenuBorderColor);
+        e.Graphics.DrawRectangle(borderPen, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
+    }
 }
 
 internal sealed class ThemeColorTable : ProfessionalColorTable

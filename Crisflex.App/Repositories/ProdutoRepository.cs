@@ -128,6 +128,9 @@ public class Produto
     public string? CdClaFisPro { get; set; }
     public string? NumCtaPro { get; set; }
     public double? PesBruUniPro { get; set; }
+    public double? TempoProcPro { get; set; }
+    public byte? NumCavPro { get; set; }
+    public double? QtdLotEcoPro { get; set; }
     public double? PreVenPro { get; set; }
     public double? AliICMPro { get; set; }
     public double? AliIPIPro { get; set; }

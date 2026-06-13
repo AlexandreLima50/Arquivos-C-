@@ -130,6 +130,11 @@ public partial class FrmMdiMain : Form
         {
             Name = "mnuMain",
             Font = new Font("Tahoma", 9f, FontStyle.Regular),
+            Dock = DockStyle.Top,
+            GripMargin = Padding.Empty,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            RenderMode = ToolStripRenderMode.Professional,
         };
 
         // ─── 1. Adm. Sistema ────────────────────────────────────────
@@ -230,10 +235,16 @@ public partial class FrmMdiMain : Form
             NewItem("opEtqAceleracao", "Produção Massa Acelerada"),
             NewItem("opTransMisturaExtrusao", "Transferência Mistura Extrusão"),
             NewSeparator(),
-            NewItem("mnuLancamentoProducao", "Lançamento de Produção"),
+            NewItem("mnuLancamentoProducao", "Lançamento de Produção", OnLancamentoProducaoClick),
             NewItem("opPCP", "PCP"),
             NewItem("opFormula", "Fórmula", OnFormulaClick),
-            NewItem("opPlanoProducao", "Plano Produção Compostos", OnPlanoProducaoClick)
+            NewItem("opFichaTecnica", "Ficha Técnica do Produto", OnFichaTecnicaClick),
+            NewSeparator(),
+            NewItem("opPlanoProducao", "Plano Produção Compostos", OnPlanoProducaoClick),
+            NewSeparator(),
+            NewItem("opMovEstoque", "Movimento de Estoque", OnMovEstoqueClick),
+            NewSeparator(),
+            NewItem("opImportarXML", "Importar XML Entrada", OnImportarXMLClick)
         );
         // ─── 6. Comercial / Vendas ──────────────────────────────────
         var mnuComercial = NewMenu("mnuComercial", "&Comercial", null,
@@ -266,6 +277,7 @@ public partial class FrmMdiMain : Form
             mnuTemas,
             mnuSair,
         ]);
+        MainMenuStrip = mnuMain;
         Controls.Add(mnuMain);
     }
     #endregion
@@ -316,24 +328,49 @@ public partial class FrmMdiMain : Form
         var form = new TForm
         {
             MdiParent = this,
-            StartPosition = FormStartPosition.WindowsDefaultLocation, // Permite o distanciamento elegante longe das quinas
+            StartPosition = FormStartPosition.Manual,
         };
 
         // VINCULA O MONITOR DA BARRA ESCURA: Toda vez que esta janela mudar de tamanho,
         // o Main vai garantir que a barra seja pintada de escuro no milissegundo certo!
+        PrepareMdiChildBounds(form);
         form.SizeChanged += JanelaFilha_SizeChanged;
 
         // Exibe a janela no tamanho menor nativo dela primeiro
-        form.Show();
 
         // Maximiza imediatamente após ser desenhada para registrar o cache de tamanho menor
         form.WindowState = FormWindowState.Maximized;
+        form.Show();
+        ThemeManager.ApplyTheme(form, _currentTheme);
     }
 
     // Executa no exato instante em que o Windows recria a barra de título ao restaurar a janela
+    private void PrepareMdiChildBounds(Form form)
+    {
+        const int offset = 30;
+        var clientSize = GetMdiClientSize();
+        var maxWidth = Math.Max(300, clientSize.Width - (offset * 2));
+        var maxHeight = Math.Max(220, clientSize.Height - (offset * 2));
+
+        form.WindowState = FormWindowState.Normal;
+        form.Location = new Point(offset, offset);
+        form.Size = new Size(
+            Math.Min(form.Width, maxWidth),
+            Math.Min(form.Height, maxHeight));
+    }
+
+    private Size GetMdiClientSize()
+    {
+        foreach (Control control in Controls)
+            if (control is MdiClient mdiClient)
+                return mdiClient.ClientSize;
+
+        return ClientSize;
+    }
+
     private void JanelaFilha_SizeChanged(object? sender, EventArgs e)
     {
-        if (sender is Form formFilho && formFilho.WindowState == FormWindowState.Normal)
+        if (sender is Form formFilho)
         {
             // Força a API do Windows (DWM) a pintar a barra de título superior de grafite escuro
             ThemeManager.ApplyTheme(formFilho, _currentTheme);
@@ -356,7 +393,11 @@ public partial class FrmMdiMain : Form
     private void OnPedidoClick(object? sender, EventArgs e) => AbrirJanela<FrmCmPedido>();
     private void OnNotaFiscalClick(object? sender, EventArgs e) => AbrirJanela<FrmCmNF>();
     private void OnFormulaClick(object? sender, EventArgs e) => AbrirJanela<FrmEpFormula>();
+    private void OnFichaTecnicaClick(object? sender, EventArgs e) => AbrirJanela<FrmEpFicTec>();
     private void OnPlanoProducaoClick(object? sender, EventArgs e) => AbrirJanela<FrmEpPlaCom>();
+    private void OnMovEstoqueClick(object? sender, EventArgs e) => AbrirJanela<FrmMtMovEst>();
+    private void OnImportarXMLClick(object? sender, EventArgs e) => AbrirJanela<FrmRcImportarXML>();
+    private void OnLancamentoProducaoClick(object? sender, EventArgs e) => AbrirJanela<FrmPrApo01>();
     #endregion
 
     #region Handlers de Temas
@@ -387,7 +428,7 @@ public partial class FrmMdiMain : Form
     }
     #endregion
 
-    private void FrmMdiMain_Load(object sender, EventArgs e)
+    private void FrmMdiMain_Load(object? sender, EventArgs e)
     {
     }
 }

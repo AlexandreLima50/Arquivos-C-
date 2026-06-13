@@ -1,6 +1,4 @@
 using System;
-using System.Drawing;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Crisflex.App.Repositories;
@@ -19,32 +17,21 @@ public partial class FrmFiBanco : Form
     private ThemeManager.ThemeType _currentTheme;
 
     // Tamanho exato e perfeito do conteúdo útil do módulo de bancos
-    private readonly Size _tamanhoJanelaSolta = new Size(760, 360);
-
     public FrmFiBanco()
     {
         _currentTheme = ThemeManager.LoadTheme();
         InitializeComponent();
         WireUpEvents();
-        ApplyTheme();
 
         // 1. NASCIMENTO BLINDADO: Força a janela a nascer PEQUENA e longe da quina (X=30, Y=30)
         // Isso obriga o cache do Windows a gravar os limites corretos antes de qualquer transição!
-        this.WindowState = FormWindowState.Normal;
-        this.Size = _tamanhoJanelaSolta;
-        this.StartPosition = FormStartPosition.Manual;
-        this.Location = new Point(30, 30);
 
         // 2. O GATILHO DE MÁGICA: Espera a janela aparecer fisicamente na tela (evento Shown)
         // para só então maximizá-la. Isso blinda a barra escura e o tamanho de restauração!
-        this.Shown += (sender, e) =>
-        {
-            this.WindowState = FormWindowState.Maximized;
-            this.ApplyTheme();
-        };
 
         Load += (_, _) =>
         {
+            ApplyTheme();
             _ = CarregarPlanoContas();
             txtCdBan.Focus();
         };
@@ -67,7 +54,6 @@ public partial class FrmFiBanco : Form
         txtRazSocBan.GotFocus += (_, _) => txtRazSocBan.SelectAll();
         cbNumCtaBan.LostFocus += (_, _) => BuscarDescricaoConta();
         KeyPress += (_, e) => { if (e.KeyChar == 13) { SendKeys.Send("{TAB}"); e.Handled = true; } };
-        MdiParent = Application.OpenForms.OfType<FrmMdiMain>().FirstOrDefault();
     }
 
     private async Task CarregarPlanoContas()
@@ -181,7 +167,11 @@ public partial class FrmFiBanco : Form
         catch { txtStatus.Text = "Não há registros para selecionar"; }
     }
 
-    private void ApplyTheme() => ThemeManager.ApplyTheme(this, _currentTheme);
+    private void ApplyTheme()
+    {
+        _currentTheme = ThemeManager.LoadTheme();
+        ThemeManager.ApplyTheme(this, _currentTheme);
+    }
 
     private void FrmFiBanco_Load(object sender, EventArgs e)
     {

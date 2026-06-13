@@ -28,7 +28,13 @@
     <Compile Update="Views\FrmCmProduto.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="Views\FrmEpFicTec.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="Views\FrmEpFormula.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Views\FrmEpPlaCom.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Update="Views\FrmFiBanco.cs">
@@ -38,6 +44,15 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Update="Views\FrmFiDupRec.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Views\FrmMtMovEst.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Views\FrmPrApo01.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Views\FrmRcImportarXML.cs">
       <SubType>Form</SubType>
     </Compile>
   </ItemGroup>
