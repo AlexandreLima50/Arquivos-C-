@@ -68,13 +68,12 @@ public partial class FrmBsEmp : Form
         InitializeStatusBar();
         ApplyTheme();
         // Carrega grid após todos os controles estarem prontos
+        WindowState = FormWindowState.Normal;
+        Size = new Size(1000, 780);
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(30, 30);
+        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += (_, _) => CarregarGrid();
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowState = FormWindowState.Maximized;
     }
 
     #region Inicialização do Form
@@ -89,7 +88,7 @@ public partial class FrmBsEmp : Form
         ControlBox = true;
         ShowInTaskbar = false;
         KeyPreview = true;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(1000, 780);
         Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
 
@@ -101,8 +100,7 @@ public partial class FrmBsEmp : Form
 
         ResumeLayout(false);
         PerformLayout();
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowOnly;
+        AutoSize = false;
     }
 
     #endregion

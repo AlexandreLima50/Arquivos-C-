@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Crisflex.App")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2f9bf8004fb569facc88bc337386c3cc7c932a57")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c3a274fd26043f2178d5268f17af3fb71144aa4e")]
 [assembly: System.Reflection.AssemblyProductAttribute("Crisflex.App")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Crisflex.App")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

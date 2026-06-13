@@ -15,13 +15,12 @@ public partial class FrmBsUndMed : Form
         InitializeComponent();
         WireUpEvents();
         ApplyTheme();
+        WindowState = FormWindowState.Normal;
+        Size = new Size(460, 260);
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(30, 30);
+        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += (_, _) => txtCdUndMed.Focus();
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowState = FormWindowState.Maximized;
     }
 
     private void WireUpEvents()

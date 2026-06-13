@@ -26,6 +26,11 @@ public partial class FrmEpPlaCom : Form
         ConfigurarColunasGrids();
         VincularEventos();
         ApplyTheme();
+        WindowState = FormWindowState.Normal;
+        Size = new Size(1120, 680);
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(30, 30);
+        Shown += (_, _) => { WindowState = FormWindowState.Maximized; ApplyTheme(); };
         Load += async (_, _) =>
         {
             await CarregarPlanos();
@@ -35,11 +40,7 @@ public partial class FrmEpPlaCom : Form
         };
     }
 
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowState = FormWindowState.Maximized;
-    }
+    // OnHandleCreated removido — maximização migrada para Shown
 
     #region Configuração de Grids
 
