@@ -39,19 +39,15 @@ public class BancoRepository
     public void Gravar(Banco banco)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute(@"
-            IF EXISTS (SELECT 1 FROM FiBanco WHERE CdBan = @CdBan)
-                UPDATE FiBanco SET RazSocBan = @RazSocBan, NumCtaBan = @NumCtaBan, UserName = @UserName, DataHora = GETDATE()
-                WHERE CdBan = @CdBan
-            ELSE
-                INSERT INTO FiBanco (CdBan, RazSocBan, NumCtaBan, UserName, DataHora)
-                VALUES (@CdBan, @RazSocBan, @NumCtaBan, @UserName, GETDATE())", banco);
+        conn.Execute(
+            "EXEC FiBancofrm02 @CdBan, @RazSocBan, @NumCtaBan, @UserName",
+            banco);
     }
 
     public void Excluir(string cdBan)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute("DELETE FROM FiBanco WHERE CdBan = @cdBan", new { cdBan });
+        conn.Execute("EXEC FiBancofrm03 @cdBan", new { cdBan });
     }
 
     public List<PlanoContaRed> ListarPlanoContas()

@@ -347,7 +347,6 @@ partial class FrmPrApo01
         KeyPreview = true;
         Name = "FrmPrApo01";
         ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
         Text = "Lançamento de Produção";
 
         tspToolbar.ResumeLayout(false);

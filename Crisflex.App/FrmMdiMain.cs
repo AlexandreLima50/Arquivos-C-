@@ -236,7 +236,7 @@ public partial class FrmMdiMain : Form
             NewItem("opTransMisturaExtrusao", "Transferência Mistura Extrusão"),
             NewSeparator(),
             NewItem("mnuLancamentoProducao", "Lançamento de Produção", OnLancamentoProducaoClick),
-            NewItem("opPCP", "PCP"),
+            NewItem("opPCP", "Planejamento de Produção", OnPlanejamentoProducaoClick),
             NewItem("opFormula", "Fórmula", OnFormulaClick),
             NewItem("opFichaTecnica", "Ficha Técnica do Produto", OnFichaTecnicaClick),
             NewSeparator(),
@@ -398,6 +398,7 @@ public partial class FrmMdiMain : Form
     private void OnMovEstoqueClick(object? sender, EventArgs e) => AbrirJanela<FrmMtMovEst>();
     private void OnImportarXMLClick(object? sender, EventArgs e) => AbrirJanela<FrmRcImportarXML>();
     private void OnLancamentoProducaoClick(object? sender, EventArgs e) => AbrirJanela<FrmPrApo01>();
+    private void OnPlanejamentoProducaoClick(object? sender, EventArgs e) => AbrirJanela<FrmPrPlan01>();
     #endregion
 
     #region Handlers de Temas

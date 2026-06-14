@@ -236,7 +236,6 @@ partial class FrmRcImportarXML
         KeyPreview = true;
         Name = "FrmRcImportarXML";
         ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
         Text = "Importar XML - Entrada NF-e";
 
         tspToolbar.ResumeLayout(false);

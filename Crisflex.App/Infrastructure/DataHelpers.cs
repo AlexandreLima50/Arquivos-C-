@@ -369,6 +369,35 @@ public static class DataHelpers
     public static bool IsNumeric(string valor)
         => decimal.TryParse(valor, out _);
 
+    public static bool TryParseDecimal(string? valor, out decimal resultado)
+    {
+        resultado = 0m;
+        if (string.IsNullOrWhiteSpace(valor)) return false;
+
+        var texto = valor.Trim();
+        return decimal.TryParse(texto, NumberStyles.Any, CultureInfo.CurrentCulture, out resultado)
+            || decimal.TryParse(texto.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out resultado);
+    }
+
+    public static decimal ToDecimalOrZero(string? valor)
+        => TryParseDecimal(valor, out var resultado) ? resultado : 0m;
+
+    public static decimal? ToNullableDecimal(string? valor)
+        => TryParseDecimal(valor, out var resultado) ? resultado : null;
+
+    public static bool TryParseDouble(string? valor, out double resultado)
+    {
+        resultado = 0d;
+        if (string.IsNullOrWhiteSpace(valor)) return false;
+
+        var texto = valor.Trim();
+        return double.TryParse(texto, NumberStyles.Any, CultureInfo.CurrentCulture, out resultado)
+            || double.TryParse(texto.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out resultado);
+    }
+
+    public static double? ToNullableDouble(string? valor)
+        => TryParseDouble(valor, out var resultado) ? resultado : null;
+
     /// <summary>
     /// Retorna a data de hoje no formato dd/MM/yyyy.
     /// </summary>

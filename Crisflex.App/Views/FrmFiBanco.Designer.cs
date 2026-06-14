@@ -224,7 +224,6 @@ partial class FrmFiBanco
         // 
         // FrmFiBanco
         // 
-        AutoSize = true;
         ClientSize = new Size(740, 300);
         ControlBox = true;
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -247,7 +246,6 @@ partial class FrmFiBanco
         KeyPreview = true;
         Name = "FrmFiBanco";
         ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
         Text = "Cadastro de Bancos";
         Load += FrmFiBanco_Load;
         tspToolbar.ResumeLayout(false);

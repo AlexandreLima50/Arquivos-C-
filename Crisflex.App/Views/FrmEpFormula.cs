@@ -276,7 +276,7 @@ public partial class FrmEpFormula : Form
                 CdCp = cbCdCp.Text.Trim(),
                 CdPlaPro = 1,
                 DscCp = txtDscCp.Text,
-                PesoCp = string.IsNullOrWhiteSpace(txtPesoCp.Text) ? null : double.Parse(txtPesoCp.Text),
+                PesoCp = DataHelpers.ToNullableDouble(txtPesoCp.Text),
                 UserName = SessionManager.Ini.Usuario
             };
             _repo.GravarComposto(c);
@@ -345,7 +345,7 @@ public partial class FrmEpFormula : Form
         if (string.IsNullOrWhiteSpace(txt)) { stbLabel.Text = "Selecione a Matéria Prima"; return; }
         if (string.IsNullOrWhiteSpace(cbCdCp.Text)) { stbLabel.Text = "Selecione o Composto primeiro"; return; }
         var cdMat = txt.Split('-')[0].Trim();
-        if (!double.TryParse(txtPesoFormula.Text, out var peso)) { stbLabel.Text = "Informe o Peso"; return; }
+        if (!DataHelpers.TryParseDouble(txtPesoFormula.Text, out var peso)) { stbLabel.Text = "Informe o Peso"; return; }
 
         var existente = _itens.FirstOrDefault(i => i.CdMatPri == cdMat);
         if (existente != null)

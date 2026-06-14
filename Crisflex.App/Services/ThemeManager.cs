@@ -281,9 +281,13 @@ public static class ThemeManager
                 if (theme == Dark) HookDarkTabControlPaint(tabControl, theme);
                 break;
             case TabPage tabPage:
+                tabPage.UseVisualStyleBackColor = false;
                 tabPage.BackColor = theme.BackColor; tabPage.ForeColor = theme.ForeColor; break;
             case Panel panel:
-                panel.BackColor = theme.BackColor; panel.ForeColor = theme.ForeColor; break;
+                panel.BackColor = panel.Tag as string == "GridBorder" && theme == Dark
+                    ? theme.MenuBorderColor
+                    : theme.BackColor;
+                panel.ForeColor = theme.ForeColor; break;
             case Button button:
                 button.FlatStyle = FlatStyle.Flat;
                 button.BackColor = theme.BackColor; button.ForeColor = theme.ForeColor;
@@ -451,6 +455,28 @@ public static class ThemeManager
             return;
 
         tabControl.DrawMode = TabDrawMode.OwnerDrawFixed;
+        tabControl.Appearance = TabAppearance.FlatButtons;
+        tabControl.SizeMode = TabSizeMode.Fixed;
+        tabControl.ItemSize = new Size(76, 21);
+        foreach (TabPage page in tabControl.TabPages)
+            page.UseVisualStyleBackColor = false;
+
+        tabControl.Paint += (_, e) =>
+        {
+            var colors = GetTheme(LoadTheme());
+            if (colors != Dark)
+                return;
+
+            var pageBounds = tabControl.DisplayRectangle;
+            pageBounds.Inflate(2, 2);
+
+            using var backBrush = new SolidBrush(colors.BackColor);
+            e.Graphics.FillRectangle(backBrush, pageBounds);
+
+            using var borderPen = new Pen(colors.MenuBorderColor);
+            e.Graphics.DrawRectangle(borderPen, 0, tabControl.ItemSize.Height + 1, tabControl.Width - 1, tabControl.Height - tabControl.ItemSize.Height - 2);
+        };
+
         tabControl.DrawItem += (_, e) =>
         {
             var colors = GetTheme(LoadTheme());

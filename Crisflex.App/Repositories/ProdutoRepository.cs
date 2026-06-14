@@ -36,9 +36,12 @@ public class ProdutoRepository
             new { filtro = $"%{filtro}%" }).AsList();
     }
 
-    public void Gravar(Produto p)
+    public void Gravar(Produto p, string tipoProduto)
     {
         using var conn = DatabaseHelper.OpenConnection();
+        using var tran = conn.BeginTransaction();
+        try
+        {
         conn.Execute(@"
             UPDATE CmProduto SET
                 SubProcesso=@SubProcesso, DscPro=@DscPro, NumPecaPro=@NumPecaPro,
@@ -61,19 +64,46 @@ public class ProdutoRepository
                     CdBarraPro, Desenvolvimento, PreRebarba, PreVenProDol,
                     UserName, DataHora
                 ) VALUES (
-                    @SubProcesso, @CdPro, @DscPro, @NumPecaPro, 'N',
+                    @SubProcesso, @CdPro, @DscPro, @NumPecaPro, @IndAtvPro,
                     @CdCliPro, @CdUndMed, @CdGrpPro, @PesLiqUniPro, @CompPro,
                     @CdFerPro, @CdCpPro, @CdClaFisPro, @NumCtaPro, @PesBruUniPro,
                     @PreVenPro, @AliICMPro, @AliIPIPro, @QtdePorEmbalagem,
                     @CdBarraPro, @Desenvolvimento, @PreRebarba, @PreVenProDol,
                     @UserName, GETDATE()
-                );", p);
+                );", p, tran);
+
+        conn.Execute(@"
+            EXEC MtMatPrifrm02
+                @CdMatPri, @DscMatPri, @NomTecMatPri, @CdTpMatPri, @CdUndMatPri,
+                @CdFor, @PreMatPri, @SldEst, @UserName, @SldMin, @IndCritico",
+            new
+            {
+                CdMatPri = p.CdPro,
+                DscMatPri = p.DscPro ?? "",
+                NomTecMatPri = p.NumPecaPro ?? "",
+                CdTpMatPri = tipoProduto,
+                CdUndMatPri = p.CdUndMed ?? "",
+                CdFor = 998,
+                PreMatPri = 0,
+                SldEst = 0,
+                UserName = p.UserName ?? "",
+                SldMin = 0,
+                IndCritico = "N"
+            }, tran);
+
+        tran.Commit();
+        }
+        catch
+        {
+            tran.Rollback();
+            throw;
+        }
     }
 
     public void Excluir(string cdPro)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute("DELETE FROM CmProduto WHERE CdPro = @cdPro", new { cdPro });
+        conn.Execute("EXEC CmProdutofrm03 @cdPro", new { cdPro });
     }
 
     public bool Existe(string cdPro)
@@ -81,6 +111,41 @@ public class ProdutoRepository
         using var conn = DatabaseHelper.OpenConnection();
         return conn.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM CmProduto WHERE CdPro = @cdPro", new { cdPro }) > 0;
+    }
+
+    public string? BuscarRazaoSocialCliente(string cdCli)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<string>(
+            "SELECT RazSocCli FROM CmCliente WHERE CdCli = @cdCli", new { cdCli });
+    }
+
+    public string? BuscarDescricaoGrupo(string cdGrpPro)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<string>(
+            "SELECT DscGrpPro FROM CmGrpPro WHERE CdGrpPro = @cdGrpPro", new { cdGrpPro });
+    }
+
+    public string? BuscarDescricaoClassificacaoFiscal(string cdClaFis)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<string>(
+            "SELECT DscClaFis FROM FiClaFis WHERE CdClaFis = @cdClaFis", new { cdClaFis });
+    }
+
+    public string? BuscarDescricaoContaContabil(string numCtaRed)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<string>(
+            "SELECT DscCta FROM FiPlaCta WHERE NumCtaRed = @numCtaRed", new { numCtaRed });
+    }
+
+    public (string? DscFer, short? NumCavFer)? BuscarFerramenta(string cdFer)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<(string? DscFer, short? NumCavFer)>(
+            "SELECT DscFer, NumCavFer FROM EpFerramenta WHERE CdFer = @cdFer", new { cdFer });
     }
 
     /// <summary>
@@ -139,6 +204,7 @@ public class Produto
     public string? Desenvolvimento { get; set; }
     public double? PreRebarba { get; set; }
     public double? PreVenProDol { get; set; }
+    public string? xPed { get; set; }
     public string? UserName { get; set; }
     public DateTime? DataHora { get; set; }
     public DateTime? DtUltVenPro { get; set; }

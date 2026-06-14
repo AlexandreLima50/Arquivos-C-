@@ -67,6 +67,23 @@ partial class FrmEpPlaCom
         base.Dispose(disposing);
     }
 
+    private static Panel CriarBordaGrid(DataGridView grid)
+    {
+        var panel = new Panel
+        {
+            Location = grid.Location,
+            Size = grid.Size,
+            Padding = new Padding(1),
+            BorderStyle = BorderStyle.None,
+            Tag = "GridBorder"
+        };
+        grid.Location = Point.Empty;
+        grid.Dock = DockStyle.Fill;
+        grid.BorderStyle = BorderStyle.None;
+        panel.Controls.Add(grid);
+        return panel;
+    }
+
     private void InitializeComponent()
     {
         // Toolbar
@@ -354,8 +371,9 @@ partial class FrmEpPlaCom
         grdFormula.RowHeadersVisible = false;
         grdFormula.BorderStyle = BorderStyle.FixedSingle;
         grdFormula.AutoGenerateColumns = false;
+        var pnlFormulaGrid = CriarBordaGrid(grdFormula);
 
-        tabFormula.Controls.AddRange([tspFormula, lblNo, txtNControle, lblMP, cbCdMatPri, lblDesc, txtDscMatPri, lblPeso, txtPesoFormula, lblTol, txtTolFormula, lblPesoAcum, grdFormula]);
+        tabFormula.Controls.AddRange([tspFormula, lblNo, txtNControle, lblMP, cbCdMatPri, lblDesc, txtDscMatPri, lblPeso, txtPesoFormula, lblTol, txtTolFormula, lblPesoAcum, pnlFormulaGrid]);
 
         // ═══════════════ TAB OPERAÇÃO ═══════════════
         tspOperacao.GripStyle = ToolStripGripStyle.Hidden;
@@ -401,8 +419,9 @@ partial class FrmEpPlaCom
         grdOperacao.RowHeadersVisible = false;
         grdOperacao.BorderStyle = BorderStyle.FixedSingle;
         grdOperacao.AutoGenerateColumns = false;
+        var pnlOperacaoGrid = CriarBordaGrid(grdOperacao);
 
-        tabOperacao.Controls.AddRange([tspOperacao, lblOper, txtCdOpe, lblDscOpe, txtDscOpe, lblTempo, txtTempoOpe, grdOperacao]);
+        tabOperacao.Controls.AddRange([tspOperacao, lblOper, txtCdOpe, lblDscOpe, txtDscOpe, lblTempo, txtTempoOpe, pnlOperacaoGrid]);
 
         // ═══════════════ TAB CONTROLE ═══════════════
         tspControle.GripStyle = ToolStripGripStyle.Hidden;
@@ -462,8 +481,9 @@ partial class FrmEpPlaCom
         grdControle.RowHeadersVisible = false;
         grdControle.BorderStyle = BorderStyle.FixedSingle;
         grdControle.AutoGenerateColumns = false;
+        var pnlControleGrid = CriarBordaGrid(grdControle);
 
-        tabControle.Controls.AddRange([tspControle, lblNoCtl, txtCdIns, lblOpCtl, txtCdOpeCtl, lblCaract, txtCaracteristica, lblEspec, txtEspecificacao, lblFreq, txtFrequencia, lblInst, txtInstrumento, grdControle]);
+        tabControle.Controls.AddRange([tspControle, lblNoCtl, txtCdIns, lblOpCtl, txtCdOpeCtl, lblCaract, txtCaracteristica, lblEspec, txtEspecificacao, lblFreq, txtFrequencia, lblInst, txtInstrumento, pnlControleGrid]);
 
         // ═══════════════ TAB REVISÃO ═══════════════
         tspRevisao.GripStyle = ToolStripGripStyle.Hidden;
@@ -514,8 +534,9 @@ partial class FrmEpPlaCom
         grdRevisao.RowHeadersVisible = false;
         grdRevisao.BorderStyle = BorderStyle.FixedSingle;
         grdRevisao.AutoGenerateColumns = false;
+        var pnlRevisaoGrid = CriarBordaGrid(grdRevisao);
 
-        tabRevisao.Controls.AddRange([tspRevisao, lblRev, txtCdRev, lblData, txtDtRev, lblDscRev, txtDscRev, lblResp, txtResRev, grdRevisao]);
+        tabRevisao.Controls.AddRange([tspRevisao, lblRev, txtCdRev, lblData, txtDtRev, lblDscRev, txtDscRev, lblResp, txtResRev, pnlRevisaoGrid]);
 
         // ═══ STATUS ═══
         stbBar.SizingGrip = false;
@@ -542,7 +563,6 @@ partial class FrmEpPlaCom
         KeyPreview = true;
         Name = "FrmEpPlaCom";
         ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
         Text = "Plano de Produção - Composto / Aceleração";
 
         tspToolbar.ResumeLayout(false);

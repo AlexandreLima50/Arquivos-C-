@@ -97,6 +97,23 @@ partial class FrmEpFicTec
         base.Dispose(disposing);
     }
 
+    private static Panel CriarBordaGrid(DataGridView grid)
+    {
+        var panel = new Panel
+        {
+            Location = grid.Location,
+            Size = grid.Size,
+            Padding = new Padding(1),
+            BorderStyle = BorderStyle.None,
+            Tag = "GridBorder"
+        };
+        grid.Location = Point.Empty;
+        grid.Dock = DockStyle.Fill;
+        grid.BorderStyle = BorderStyle.None;
+        panel.Controls.Add(grid);
+        return panel;
+    }
+
     private void InitializeComponent()
     {
         // Toolbar
@@ -414,6 +431,7 @@ partial class FrmEpFicTec
         tspProdCp.Items.AddRange([btnGravarProdCp, btnLimparProdCp, btnExcluirProdCp, btnAv1PC, btnAv2PC, btnAv3PC, btnAv4PC]);
         tspProdCp.Location = new Point(6, yFrame);
         tspProdCp.Size = new Size(1060, 25);
+        tspProdCp.Dock = DockStyle.None;
 
         btnGravarProdCp.DisplayStyle = ToolStripItemDisplayStyle.Text; btnGravarProdCp.Text = "Gravar";
         btnLimparProdCp.DisplayStyle = ToolStripItemDisplayStyle.Text; btnLimparProdCp.Text = "Limpar";
@@ -450,6 +468,7 @@ partial class FrmEpFicTec
         grdProdCp.RowHeadersVisible = false;
         grdProdCp.BorderStyle = BorderStyle.FixedSingle;
         grdProdCp.AutoGenerateColumns = false;
+        var pnlProdCpGrid = CriarBordaGrid(grdProdCp);
 
         tabFicha.Controls.AddRange([
             lblNumPeca, txtNumPecaPro, lblAtivo, txtIndAtvPro,
@@ -458,7 +477,7 @@ partial class FrmEpFicTec
             lblFerramenta, cbCdFer, txtDscFer,
             lblCavidades, txtNumCavPro, lblPeso, txtPesLiqUniPro,
             lblLoteEco, txtQtdLotEcoPro, lblCompostoPadrao, cbCdCp, txtCdCpPro,
-            tspProdCp, lblPlanoProdCp, cbCdPlaProCp, lblCompAcel, cbCdCpPro, txtDscCpPro, grdProdCp
+            tspProdCp, lblPlanoProdCp, cbCdPlaProCp, lblCompAcel, cbCdCpPro, txtDscCpPro, pnlProdCpGrid
         ]);
 
         // ═══════════════ TAB PLANO DE PRODUÇÃO ═══════════════
@@ -488,6 +507,7 @@ partial class FrmEpFicTec
         tspOperacao.Items.AddRange([btnGravarOpe, btnLimparOpe, btnExcluirOpe, btnAv1O, btnAv2O, btnAv3O, btnAv4O]);
         tspOperacao.Location = new Point(4, 4);
         tspOperacao.Size = new Size(1052, 25);
+        tspOperacao.Dock = DockStyle.None;
 
         btnGravarOpe.DisplayStyle = ToolStripItemDisplayStyle.Text; btnGravarOpe.Text = "Gravar";
         btnLimparOpe.DisplayStyle = ToolStripItemDisplayStyle.Text; btnLimparOpe.Text = "Limpar";
@@ -523,14 +543,16 @@ partial class FrmEpFicTec
         grdOperacao.RowHeadersVisible = false;
         grdOperacao.BorderStyle = BorderStyle.FixedSingle;
         grdOperacao.AutoGenerateColumns = false;
+        var pnlOperacaoGrid = CriarBordaGrid(grdOperacao);
 
-        tabOperacao.Controls.AddRange([tspOperacao, lblOper, txtCdOpe, lblDscOpe, txtDscOpe, lblTempo, txtTempoOpe, grdOperacao]);
+        tabOperacao.Controls.AddRange([tspOperacao, lblOper, txtCdOpe, lblDscOpe, txtDscOpe, lblTempo, txtTempoOpe, pnlOperacaoGrid]);
 
         // ═══ TAB CONTROLE ═══
         tspControle.GripStyle = ToolStripGripStyle.Hidden;
         tspControle.Items.AddRange([btnGravarCtl, btnLimparCtl, btnExcluirCtl, btnAv1C, btnAv2C, btnAv3C, btnAv4C]);
         tspControle.Location = new Point(4, 4);
         tspControle.Size = new Size(1052, 25);
+        tspControle.Dock = DockStyle.None;
 
         btnGravarCtl.DisplayStyle = ToolStripItemDisplayStyle.Text; btnGravarCtl.Text = "Gravar";
         btnLimparCtl.DisplayStyle = ToolStripItemDisplayStyle.Text; btnLimparCtl.Text = "Limpar";
@@ -580,14 +602,16 @@ partial class FrmEpFicTec
         grdControle.RowHeadersVisible = false;
         grdControle.BorderStyle = BorderStyle.FixedSingle;
         grdControle.AutoGenerateColumns = false;
+        var pnlControleGrid = CriarBordaGrid(grdControle);
 
-        tabControle.Controls.AddRange([tspControle, lblNoCtl, txtCdIns, lblOpCtl, txtCdOpeCtl, lblCaract, txtCaracteristica, lblEspec, txtEspecificacao, lblFreq, txtFrequencia, lblInst, txtInstrumento, grdControle]);
+        tabControle.Controls.AddRange([tspControle, lblNoCtl, txtCdIns, lblOpCtl, txtCdOpeCtl, lblCaract, txtCaracteristica, lblEspec, txtEspecificacao, lblFreq, txtFrequencia, lblInst, txtInstrumento, pnlControleGrid]);
 
         // ═══ TAB REVISÃO ═══
         tspRevisao.GripStyle = ToolStripGripStyle.Hidden;
         tspRevisao.Items.AddRange([btnGravarRev, btnLimparRev, btnExcluirRev, btnAv1R, btnAv2R, btnAv3R, btnAv4R]);
         tspRevisao.Location = new Point(4, 4);
         tspRevisao.Size = new Size(1052, 25);
+        tspRevisao.Dock = DockStyle.None;
 
         btnGravarRev.DisplayStyle = ToolStripItemDisplayStyle.Text; btnGravarRev.Text = "Gravar";
         btnLimparRev.DisplayStyle = ToolStripItemDisplayStyle.Text; btnLimparRev.Text = "Limpar";
@@ -628,14 +652,16 @@ partial class FrmEpFicTec
         grdRevisao.RowHeadersVisible = false;
         grdRevisao.BorderStyle = BorderStyle.FixedSingle;
         grdRevisao.AutoGenerateColumns = false;
+        var pnlRevisaoGrid = CriarBordaGrid(grdRevisao);
 
-        tabRevisao.Controls.AddRange([tspRevisao, lblRev, txtCdRev, lblData, txtDtRev, lblDscRev, txtDscRev, lblResp, txtResRev, grdRevisao]);
+        tabRevisao.Controls.AddRange([tspRevisao, lblRev, txtCdRev, lblData, txtDtRev, lblDscRev, txtDscRev, lblResp, txtResRev, pnlRevisaoGrid]);
 
         // ═══ TAB MRP ═══
         tspMRP.GripStyle = ToolStripGripStyle.Hidden;
         tspMRP.Items.AddRange([btnGravarMRP, btnLimparMRP, btnExcluirMRP, btnAv1M, btnAv2M, btnAv3M, btnAv4M]);
         tspMRP.Location = new Point(4, 4);
         tspMRP.Size = new Size(1052, 25);
+        tspMRP.Dock = DockStyle.None;
 
         btnGravarMRP.DisplayStyle = ToolStripItemDisplayStyle.Text; btnGravarMRP.Text = "Gravar";
         btnLimparMRP.DisplayStyle = ToolStripItemDisplayStyle.Text; btnLimparMRP.Text = "Limpar";
@@ -674,8 +700,9 @@ partial class FrmEpFicTec
         grdMRP.RowHeadersVisible = false;
         grdMRP.BorderStyle = BorderStyle.FixedSingle;
         grdMRP.AutoGenerateColumns = false;
+        var pnlMrpGrid = CriarBordaGrid(grdMRP);
 
-        tabMRP.Controls.AddRange([tspMRP, lblMatPri, cbCdMatPri, lblDscMatPri, txtDscMatPri, lblQuant, txtQtdMatPri, grdMRP]);
+        tabMRP.Controls.AddRange([tspMRP, lblMatPri, cbCdMatPri, lblDscMatPri, txtDscMatPri, lblQuant, txtQtdMatPri, pnlMrpGrid]);
 
         tabPlano.Controls.AddRange([lblPlano, cbCdPlaPro, txtDscPlaPro, tabPlanoSub]);
 
@@ -703,7 +730,6 @@ partial class FrmEpFicTec
         KeyPreview = true;
         Name = "FrmEpFicTec";
         ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
         Text = "Ficha Técnica do Produto";
 
         tspToolbar.ResumeLayout(false);

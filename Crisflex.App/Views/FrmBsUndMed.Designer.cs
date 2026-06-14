@@ -128,7 +128,6 @@ partial class FrmBsUndMed
         this.ControlBox = true;
         this.ShowInTaskbar = false;
         this.KeyPreview = true;
-        this.StartPosition = FormStartPosition.CenterParent;
         this.ClientSize = new Size(460, 260);
         this.Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
 
@@ -146,7 +145,6 @@ partial class FrmBsUndMed
         this.tspToolbar.ResumeLayout(false);
         this.ResumeLayout(false);
         this.PerformLayout();
-        this.AutoSize = true;
-        this.AutoSizeMode = AutoSizeMode.GrowOnly;
+        this.AutoSize = false;
     }
 }

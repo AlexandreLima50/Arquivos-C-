@@ -78,7 +78,7 @@ public static class ValidationHelpers
     {
         formOrig.UseWaitCursor = true;
 
-        foreach (Control ctrl in formOrig.Controls)
+        foreach (Control ctrl in AllControls(formOrig))
         {
             if (ctrl is TextBoxBase or ComboBox && ctrl.Tag?.ToString() != "NL")
             {
@@ -99,7 +99,7 @@ public static class ValidationHelpers
     {
         formOrig.UseWaitCursor = true;
 
-        foreach (Control ctrl in formOrig.Controls)
+        foreach (Control ctrl in AllControls(formOrig))
         {
             if (ctrl is TextBoxBase or ComboBox && ctrl.BackColor == ErrorColor)
             {
@@ -157,7 +157,7 @@ public static class ValidationHelpers
     /// </summary>
     public static void HabilitaObjetos(bool habilitar, Form formOrig)
     {
-        foreach (Control ctrl in formOrig.Controls)
+        foreach (Control ctrl in AllControls(formOrig))
         {
             if (ctrl is TextBoxBase or ComboBox or Button or CheckBox)
             {
@@ -167,11 +167,24 @@ public static class ValidationHelpers
         }
     }
 
+    public static IEnumerable<Control> TodosControles(Control parent)
+        => AllControls(parent);
+
     /// <summary>
     /// Seleciona todo o texto de um controle. Equivalente ao SelecionaObj().
     /// </summary>
     public static void SelecionaObjeto(TextBoxBase? objeto)
     {
         objeto?.SelectAll();
+    }
+
+    private static IEnumerable<Control> AllControls(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            yield return child;
+            foreach (var grandChild in AllControls(child))
+                yield return grandChild;
+        }
     }
 }

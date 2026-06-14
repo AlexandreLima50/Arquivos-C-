@@ -31,19 +31,28 @@ public class SetorRepository
     public void Gravar(Setor setor)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute(@"
-            IF EXISTS (SELECT 1 FROM BsSetor WHERE CdEmp = @CdEmp AND CdSet = @CdSet)
-                UPDATE BsSetor SET DscSet = @DscSet, UserName = @UserName, DataHora = GETDATE(), SetDayPrg = @SetDayPrg
-                WHERE CdEmp = @CdEmp AND CdSet = @CdSet
-            ELSE
-                INSERT INTO BsSetor (CdEmp, CdSet, DscSet, UserName, DataHora, SetDayPrg)
-                VALUES (@CdEmp, @CdSet, @DscSet, @UserName, GETDATE(), @SetDayPrg)", setor);
+        using var tran = conn.BeginTransaction();
+        try
+        {
+            conn.Execute(
+                "EXEC BsSetorfrm02 @CdEmp, @CdSet, @DscSet, @UserName",
+                setor, tran);
+            conn.Execute(
+                "UPDATE BsSetor SET SetDayPrg = @SetDayPrg WHERE CdEmp = @CdEmp AND CdSet = @CdSet",
+                setor, tran);
+            tran.Commit();
+        }
+        catch
+        {
+            tran.Rollback();
+            throw;
+        }
     }
 
     public void Excluir(byte cdEmp, string cdSet)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute("DELETE FROM BsSetor WHERE CdEmp = @cdEmp AND CdSet = @cdSet", new { cdEmp, cdSet });
+        conn.Execute("EXEC BsSetorfrm03 @cdEmp, @cdSet", new { cdEmp, cdSet });
     }
 }
 

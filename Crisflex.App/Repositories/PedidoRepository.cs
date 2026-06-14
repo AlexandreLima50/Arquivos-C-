@@ -1,43 +1,62 @@
 using Dapper;
 using Crisflex.App.Infrastructure;
-using Microsoft.Data.SqlClient;
 
 namespace Crisflex.App.Repositories;
 
 /// <summary>
-/// Repositório de acesso às tabelas CmPedido (cabeçalho) e CmPedidoItem (itens).
-/// CRUD transacional Mestre/Detalhe com Dapper.
-/// CdCli é varchar no banco, NumPed é numérico sequencial.
+/// Repositorio do cadastro de pedidos conforme o VB6 CmPedido.frm.
+/// Cada registro de CmPedido representa um pedido/produto, com quantidade e saldo.
 /// </summary>
 public class PedidoRepository
 {
-    // ═══════════════════════════════════════════════════
-    // CABEÇALHO
-    // ═══════════════════════════════════════════════════
+    private const string SelectPedido = @"
+        SELECT
+            p.NumPed,
+            p.DataPed,
+            p.CdCli,
+            c.RazSocCli,
+            p.NumPedCli,
+            p.NumPecaCli,
+            p.CdPro,
+            pr.DscPro,
+            pr.PreVenPro,
+            p.CdStPed,
+            p.DataEnt,
+            p.QtdPed,
+            p.QtdEnt,
+            p.QtdProc,
+            p.QtdSaldo,
+            p.UserName,
+            p.DataHora
+        FROM CmPedido p
+        LEFT JOIN CmCliente c ON c.CdCli = p.CdCli
+        LEFT JOIN CmProduto pr ON pr.CdPro = p.CdPro";
 
     public Pedido? BuscarPorNumero(int numPed)
     {
         using var conn = DatabaseHelper.OpenConnection();
         return conn.QueryFirstOrDefault<Pedido>(
-            "SELECT * FROM CmPedido WHERE NumPed = @numPed", new { numPed });
+            $"{SelectPedido} WHERE p.NumPed = @numPed", new { numPed });
     }
 
     public List<Pedido> ListarTodos()
     {
         using var conn = DatabaseHelper.OpenConnection();
         return conn.Query<Pedido>(
-            "SELECT * FROM CmPedido ORDER BY NumPed DESC").AsList();
+            $"{SelectPedido} ORDER BY p.NumPed DESC").AsList();
     }
 
     public List<Pedido> Buscar(string filtro)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        return conn.Query<Pedido>(@"
-            SELECT * FROM CmPedido
-            WHERE CAST(NumPed AS VARCHAR) LIKE @filtro
-               OR CdCli LIKE @filtro
-               OR RazSocCli LIKE @filtro
-            ORDER BY NumPed DESC",
+        return conn.Query<Pedido>($@"
+            {SelectPedido}
+            WHERE CAST(p.NumPed AS VARCHAR) LIKE @filtro
+               OR p.CdCli LIKE @filtro
+               OR c.RazSocCli LIKE @filtro
+               OR p.NumPedCli LIKE @filtro
+               OR p.CdPro LIKE @filtro
+            ORDER BY p.NumPed DESC",
             new { filtro = $"%{filtro}%" }).AsList();
     }
 
@@ -48,111 +67,79 @@ public class PedidoRepository
             "SELECT COALESCE(NumPedCom, 0) + 1 FROM Parametros WHERE CdEmpresaDef = 1");
     }
 
-    // ═══════════════════════════════════════════════════
-    // ITENS
-    // ═══════════════════════════════════════════════════
-
-    public List<PedidoItem> ListarItens(int numPed)
+    public List<string> ListarProdutosDoCliente(string cdCli)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        return conn.Query<PedidoItem>(
-            "SELECT * FROM CmPedidoItem WHERE NumPed = @numPed ORDER BY SeqItem",
-            new { numPed }).AsList();
+        return conn.Query<string>(
+            "SELECT CdPro FROM CmProduto WHERE CdCliPro = @cdCli AND IndAtvPro = 'S' ORDER BY CdPro",
+            new { cdCli }).AsList();
     }
 
-    // ═══════════════════════════════════════════════════
-    // GRAVAÇÃO TRANSAcional (Mestre/Detalhe)
-    // ═══════════════════════════════════════════════════
-
-    public void GravarPedidoCompleto(Pedido cabecalho, List<PedidoItem> itens)
+    public Produto? BuscarProdutoDoPedido(string cdPro, string cdCli)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        using var tran = conn.BeginTransaction();
-        try
-        {
-            // Upsert do cabeçalho
-            var existe = conn.ExecuteScalar<int>(
-                "SELECT COUNT(*) FROM CmPedido WHERE NumPed = @NumPed",
-                new { cabecalho.NumPed }, tran) > 0;
-
-            if (existe)
-            {
-                conn.Execute(@"
-                    UPDATE CmPedido SET
-                        DataPed = @DataPed,
-                        CdCli = @CdCli,
-                        RazSocCli = @RazSocCli,
-                        NumPedCli = @NumPedCli,
-                        CondPgto = @CondPgto,
-                        CdStPed = @CdStPed,
-                        ValorTotal = @ValorTotal,
-                        QtdTotal = @QtdTotal,
-                        UserName = @UserName,
-                        DataHora = GETDATE()
-                    WHERE NumPed = @NumPed", cabecalho, tran);
-            }
-            else
-            {
-                conn.Execute(@"
-                    INSERT INTO CmPedido (
-                        NumPed, DataPed, CdCli, RazSocCli, NumPedCli,
-                        CondPgto, CdStPed, ValorTotal, QtdTotal,
-                        UserName, DataHora
-                    ) VALUES (
-                        @NumPed, @DataPed, @CdCli, @RazSocCli, @NumPedCli,
-                        @CondPgto, @CdStPed, @ValorTotal, @QtdTotal,
-                        @UserName, GETDATE()
-                    )", cabecalho, tran);
-            }
-
-            // Remove itens antigos
-            conn.Execute(
-                "DELETE FROM CmPedidoItem WHERE NumPed = @NumPed",
-                new { cabecalho.NumPed }, tran);
-
-            // Insere novos itens (parametrizado, em lote)
-            if (itens.Count > 0)
-            {
-                conn.Execute(@"
-                    INSERT INTO CmPedidoItem (
-                        NumPed, SeqItem, CdPro, DscPro,
-                        QtdPed, PrecoUnit, TotalItem, DataEnt
-                    ) VALUES (
-                        @NumPed, @SeqItem, @CdPro, @DscPro,
-                        @QtdPed, @PrecoUnit, @TotalItem, @DataEnt
-                    )", itens, tran);
-            }
-
-            tran.Commit();
-        }
-        catch
-        {
-            tran.Rollback();
-            throw;
-        }
+        return conn.QueryFirstOrDefault<Produto>(@"
+            SELECT TOP 1 *
+            FROM CmProduto
+            WHERE CdPro = @cdPro
+              AND IndAtvPro = 'S'
+              AND (@cdCli = '' OR CdCliPro = @cdCli OR CdCliPro IS NULL)
+            ORDER BY CASE WHEN CdCliPro = @cdCli THEN 0 ELSE 1 END",
+            new { cdPro, cdCli });
     }
 
-    // ═══════════════════════════════════════════════════
-    // EXCLUSÃO (cabeçalho + itens em cascata)
-    // ═══════════════════════════════════════════════════
+    public string? BuscarNumeroPedidoCliente(string cdCli)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<string>(
+            "SELECT NumPedCli FROM CmCliente WHERE CdCli = @cdCli", new { cdCli });
+    }
+
+    public double? BuscarEstoqueProduto(string cdPro)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        return conn.QueryFirstOrDefault<double?>(
+            "SELECT SldEst FROM MtMatPri WHERE CdMatPri = @cdPro", new { cdPro });
+    }
+
+    public void Gravar(Pedido pedido)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        conn.Execute(@"
+            EXEC CmPedidofrm02
+                @NumPed,
+                @CdCli,
+                @NumPedCli,
+                @NumPecaCli,
+                @CdPro,
+                @CdStPed,
+                @DataPed,
+                @DataEnt,
+                @QtdPed,
+                @QtdProc,
+                @QtdSaldo,
+                @UserName",
+            new
+            {
+                pedido.NumPed,
+                pedido.CdCli,
+                pedido.NumPedCli,
+                pedido.NumPecaCli,
+                pedido.CdPro,
+                CdStPed = pedido.CdStPed ?? 10,
+                DataPed = pedido.DataPed ?? DateTime.Now,
+                pedido.DataEnt,
+                QtdPed = pedido.QtdPed ?? 0,
+                QtdProc = pedido.QtdProc ?? 0,
+                QtdSaldo = pedido.QtdSaldo ?? pedido.QtdPed ?? 0,
+                UserName = SessionManager.Ini.Usuario
+            });
+    }
 
     public void Excluir(int numPed)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        using var tran = conn.BeginTransaction();
-        try
-        {
-            conn.Execute("DELETE FROM CmPedidoItem WHERE NumPed = @numPed",
-                new { numPed }, tran);
-            conn.Execute("DELETE FROM CmPedido WHERE NumPed = @numPed",
-                new { numPed }, tran);
-            tran.Commit();
-        }
-        catch
-        {
-            tran.Rollback();
-            throw;
-        }
+        conn.Execute("DELETE FROM CmPedido WHERE NumPed = @numPed", new { numPed });
     }
 
     public bool Existe(int numPed)
@@ -163,15 +150,13 @@ public class PedidoRepository
             new { numPed }) > 0;
     }
 
-    // ═══════════════════════════════════════════════════
-    // NAVEGAÇÃO
-    // ═══════════════════════════════════════════════════
-
     public List<Pedido> ListarAPartir(int numPed, int offset, int limite = 1)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        return conn.Query<Pedido>(@"
-            SELECT * FROM CmPedido WHERE NumPed >= @numPed ORDER BY NumPed ASC
+        return conn.Query<Pedido>($@"
+            {SelectPedido}
+            WHERE p.NumPed >= @numPed
+            ORDER BY p.NumPed ASC
             OFFSET @offset ROWS FETCH NEXT @limite ROWS ONLY",
             new { numPed, offset, limite }).AsList();
     }
@@ -179,20 +164,15 @@ public class PedidoRepository
     public List<Pedido> ListarAte(int numPed, int offset, int limite = 1)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        return conn.Query<Pedido>(@"
-            SELECT * FROM CmPedido WHERE NumPed <= @numPed ORDER BY NumPed DESC
+        return conn.Query<Pedido>($@"
+            {SelectPedido}
+            WHERE p.NumPed <= @numPed
+            ORDER BY p.NumPed DESC
             OFFSET @offset ROWS FETCH NEXT @limite ROWS ONLY",
             new { numPed, offset, limite }).AsList();
     }
 }
 
-// ═══════════════════════════════════════════════════
-// MODELOS
-// ═══════════════════════════════════════════════════
-
-/// <summary>
-/// Cabeçalho do Pedido de Venda (tabela CmPedido).
-/// </summary>
 public class Pedido
 {
     public int NumPed { get; set; }
@@ -200,26 +180,16 @@ public class Pedido
     public string CdCli { get; set; } = "";
     public string? RazSocCli { get; set; }
     public string? NumPedCli { get; set; }
-    public string? CondPgto { get; set; }
-    public int? CdStPed { get; set; }
-    public decimal ValorTotal { get; set; }
-    public decimal QtdTotal { get; set; }
-    public string? UserName { get; set; }
-    public DateTime? DataHora { get; set; }
-}
-
-/// <summary>
-/// Item do Pedido de Venda (tabela CmPedidoItem).
-/// Suporta múltiplos produtos por pedido.
-/// </summary>
-public class PedidoItem
-{
-    public int NumPed { get; set; }
-    public int SeqItem { get; set; }
+    public string? NumPecaCli { get; set; }
     public string CdPro { get; set; } = "";
     public string? DscPro { get; set; }
-    public decimal QtdPed { get; set; }
-    public decimal PrecoUnit { get; set; }
-    public decimal TotalItem { get; set; }
+    public double? PreVenPro { get; set; }
+    public int? CdStPed { get; set; }
     public DateTime? DataEnt { get; set; }
+    public double? QtdPed { get; set; }
+    public double? QtdEnt { get; set; }
+    public double? QtdProc { get; set; }
+    public double? QtdSaldo { get; set; }
+    public string? UserName { get; set; }
+    public DateTime? DataHora { get; set; }
 }

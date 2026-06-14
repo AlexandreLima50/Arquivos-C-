@@ -115,11 +115,11 @@ public partial class FrmCmProduto : Form
     {
         fraProduto = new GroupBox
         {
-            Text = "Cadastro", Location = new Point(4, 32), Size = new Size(750, 540),
+            Text = "Cadastro", Location = new Point(4, 32), Size = new Size(1080, 520),
             FlatStyle = FlatStyle.Standard
         };
 
-        int lxL = 6, lxF = 110, y = 10, dy = 42;
+        int lxL = 6, lxF = 110, y = 10, dy = 22;
 
         // Linha 0: SubProcesso + Produto
         AddLine(fraProduto, "Produto :", out _, out txtCdPro, lxL, lxF, ref y, 140, 10, "S");
@@ -145,6 +145,9 @@ public partial class FrmCmProduto : Form
         // Linha 4: Unidade Medida (ComboBox populado do banco)
         LblAt(fraProduto, "Unid.Medida :", lxL, y);
         cbCdUndMed = new ComboBox { Name = "cbCdUndMed", Location = new Point(lxF, y), Width = 200, Tag = "N", DropDownStyle = ComboBoxStyle.DropDownList };
+        cbCdUndMed.DisplayMember = nameof(UnidadeMedida.CdUndMed);
+        cbCdUndMed.ValueMember = nameof(UnidadeMedida.CdUndMed);
+        ConfigurarComboEscuro(cbCdUndMed);
         cbCdUndMed.SelectedIndexChanged += (_, _) =>
         {
             if (cbCdUndMed.SelectedItem is UnidadeMedida um) lblDscUndMed.Text = um.DscUndMed ?? "";
@@ -223,6 +226,12 @@ public partial class FrmCmProduto : Form
         // Linha 18: Preço Venda Dolar
         LblAt(fraProduto, "Preço Venda Dolar :", lxL, y); txtPreVenProDol = Txt("txtPreVenProDol", lxF, y, 150, 10, "N");
 
+        cbCdCliPro.LostFocus += (_, _) => BuscarDescricaoCliente();
+        cbCdGrpPro.LostFocus += (_, _) => BuscarDescricaoGrupo();
+        cbCdClaFisPro.LostFocus += (_, _) => BuscarDescricaoClassificacaoFiscal();
+        cbNumCtaPro.LostFocus += (_, _) => BuscarDescricaoContaContabil();
+        cbCdFer.LostFocus += (_, _) => BuscarDescricaoFerramenta();
+
         Controls.Add(fraProduto);
     }
 
@@ -251,7 +260,7 @@ public partial class FrmCmProduto : Form
         var captured = txt;
         captured.GotFocus += (_, _) => captured.SelectAll();
         parent.Controls.AddRange([lbl, captured]);
-        y += 42;
+        y += 28;
     }
 
     private static void LblAt(Control parent, string text, int x, int y)
@@ -269,13 +278,13 @@ public partial class FrmCmProduto : Form
 
     private static ComboBox Cbo(string name, int x, int y, int w, string tag)
     {
-        var c = new ComboBox { Name = name, Location = new Point(x, y), Width = w, Tag = tag, DropDownStyle = ComboBoxStyle.DropDownList };
+        var c = new ComboBox { Name = name, Location = new Point(x, y), Width = w, Tag = tag, DropDownStyle = ComboBoxStyle.DropDown };
         return c;
     }
 
     private static Label LblRO(Control parent, string text, int x, int y, int w)
     {
-        var lbl = new Label { Text = text, Location = new Point(x, y), Size = new Size(w, 21), BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Enabled = false };
+        var lbl = new Label { Text = text, Location = new Point(x, y), Size = new Size(w, 21), BackColor = Color.White, ForeColor = Color.Black, BorderStyle = BorderStyle.FixedSingle };
         parent.Controls.Add(lbl);
         return lbl;
     }
@@ -286,13 +295,28 @@ public partial class FrmCmProduto : Form
         return lbl;
     }
 
+    private static void ConfigurarComboEscuro(ComboBox combo)
+    {
+        combo.DrawMode = DrawMode.OwnerDrawFixed;
+        combo.DrawItem += (_, e) =>
+        {
+            e.DrawBackground();
+            if (e.Index < 0) return;
+            var selected = combo.Items[e.Index];
+            var text = selected is UnidadeMedida und ? und.CdUndMed : selected?.ToString() ?? "";
+            using var brush = new SolidBrush(e.ForeColor);
+            e.Graphics.DrawString(text, e.Font ?? combo.Font, brush, e.Bounds);
+            e.DrawFocusRectangle();
+        };
+    }
+
     #endregion
 
     #region Grid + Busca
 
     private void InitializeGridFrame()
     {
-        fraGrid = new GroupBox { Text = "", Location = new Point(4, 578), Size = new Size(1080, 120), FlatStyle = FlatStyle.Standard, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+        fraGrid = new GroupBox { Text = "", Location = new Point(4, 558), Size = new Size(1080, 150), FlatStyle = FlatStyle.Standard, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
 
         var lblBusca = new Label { Text = "Busca :", Location = new Point(8, 18), Size = new Size(50, 21), Font = new Font("Tahoma", 8.25f, FontStyle.Regular) };
         txtBusca = new TextBox { Name = "txtBusca", Location = new Point(60, 16), Width = 350, MaxLength = 100 };
@@ -301,7 +325,7 @@ public partial class FrmCmProduto : Form
 
         grdProdutos = new DataGridView
         {
-            Name = "grdProdutos", Location = new Point(8, 48), Size = new Size(1060, 62),
+            Name = "grdProdutos", Location = new Point(8, 48), Size = new Size(1060, 92),
             AllowUserToAddRows = false, AllowUserToDeleteRows = false, ReadOnly = true,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             RowHeadersVisible = false, Font = new Font("Tahoma", 8.25f, FontStyle.Regular)
@@ -317,6 +341,49 @@ public partial class FrmCmProduto : Form
 
         fraGrid.Controls.AddRange([lblBusca, txtBusca, btnBusca, grdProdutos]);
         Controls.Add(fraGrid);
+    }
+
+    #endregion
+
+    #region Buscas auxiliares
+
+    private void BuscarDescricaoCliente()
+    {
+        var codigo = cbCdCliPro.Text.Trim();
+        lblDscCli.Text = string.IsNullOrWhiteSpace(codigo) ? "" : _repo.BuscarRazaoSocialCliente(codigo) ?? "";
+    }
+
+    private void BuscarDescricaoGrupo()
+    {
+        var codigo = cbCdGrpPro.Text.Trim();
+        lblDscGrpPro.Text = string.IsNullOrWhiteSpace(codigo) ? "" : _repo.BuscarDescricaoGrupo(codigo) ?? "";
+    }
+
+    private void BuscarDescricaoClassificacaoFiscal()
+    {
+        var codigo = cbCdClaFisPro.Text.Trim();
+        lblDscClaFis.Text = string.IsNullOrWhiteSpace(codigo) ? "" : _repo.BuscarDescricaoClassificacaoFiscal(codigo) ?? "";
+    }
+
+    private void BuscarDescricaoContaContabil()
+    {
+        var codigo = cbNumCtaPro.Text.Trim();
+        lblDscCta.Text = string.IsNullOrWhiteSpace(codigo) ? "" : _repo.BuscarDescricaoContaContabil(codigo) ?? "";
+    }
+
+    private void BuscarDescricaoFerramenta()
+    {
+        var codigo = cbCdFer.Text.Trim();
+        if (string.IsNullOrWhiteSpace(codigo))
+        {
+            lblDscFer.Text = "";
+            return;
+        }
+
+        var ferramenta = _repo.BuscarFerramenta(codigo);
+        lblDscFer.Text = ferramenta?.DscFer ?? "";
+        if (ferramenta?.NumCavFer is not null)
+            txtNumCavPro.Text = ferramenta.Value.NumCavFer?.ToString() ?? "";
     }
 
     #endregion
@@ -419,7 +486,6 @@ public partial class FrmCmProduto : Form
                 if (cbCdUndMed.Items[i] is UnidadeMedida um && um.CdUndMed == p.CdUndMed)
                 { cbCdUndMed.SelectedIndex = i; break; }
             }
-            lblDscUndMed.Text = p.CdUndMed;
         }
 
         // Outros combos simples
@@ -435,6 +501,12 @@ public partial class FrmCmProduto : Form
         else if (!string.IsNullOrEmpty(p.CdFerPro)) { cbCdFer.Text = p.CdFerPro; }
         if (cbCdCpPro.Items.Count == 0) { cbCdCpPro.Items.Add(p.CdCpPro ?? ""); cbCdCpPro.SelectedIndex = 0; }
         else if (!string.IsNullOrEmpty(p.CdCpPro)) { cbCdCpPro.Text = p.CdCpPro; }
+
+        BuscarDescricaoCliente();
+        BuscarDescricaoGrupo();
+        BuscarDescricaoClassificacaoFiscal();
+        BuscarDescricaoContaContabil();
+        BuscarDescricaoFerramenta();
     }
 
     private Produto LerCampos()
@@ -478,8 +550,7 @@ public partial class FrmCmProduto : Form
         try
         {
             var p = LerCampos();
-            p.IndAtvPro = "N";
-            _repo.Gravar(p);
+            _repo.Gravar(p, cbTipo.SelectedItem?.ToString() ?? "");
             MessageBox.Show("Produto gravado com sucesso...", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LimparTela();
         }

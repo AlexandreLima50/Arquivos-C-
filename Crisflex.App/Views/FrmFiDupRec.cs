@@ -388,19 +388,26 @@ public partial class FrmFiDupRec : Form
         if (!ValidationHelpers.VerificaTela(txtNF, "NF")) return;
         if (!ValidationHelpers.VerificaTela(txtCdCli, "Cliente")) return;
         if (string.IsNullOrWhiteSpace(txtDtVen.Text)) { stbLabel.Text = "Data de Vencto é obrigatória"; txtDtVen.Focus(); return; }
+        if (!int.TryParse(txtNF.Text, out var nf)) { stbLabel.Text = "NF invalida"; txtNF.Focus(); return; }
+        if (!DateTime.TryParse(txtDtVen.Text, out var dtVen)) { stbLabel.Text = "Data de Vencto invalida"; txtDtVen.Focus(); return; }
+        if (!string.IsNullOrWhiteSpace(txtDtEmi.Text) && !DateTime.TryParse(txtDtEmi.Text, out _)) { stbLabel.Text = "Data de Emissao invalida"; txtDtEmi.Focus(); return; }
+        if (!string.IsNullOrWhiteSpace(txtDtPag.Text) && !DateTime.TryParse(txtDtPag.Text, out _)) { stbLabel.Text = "Data de Pagto invalida"; txtDtPag.Focus(); return; }
         if (!ValidationHelpers.ProcuraVermelho(this)) return;
+
+        DateTime? dtEmi = DateTime.TryParse(txtDtEmi.Text, out var dtEmiValor) ? dtEmiValor : null;
+        DateTime? dtPag = DateTime.TryParse(txtDtPag.Text, out var dtPagValor) ? dtPagValor : null;
 
         try
         {
             var rec = new DuplicataReceber
             {
-                NF = int.Parse(txtNF.Text),
-                DtVenDupRec = DateTime.Parse(txtDtVen.Text),
+                NF = nf,
+                DtVenDupRec = dtVen,
                 NumDupRec = txtNumDup.Text.Trim(),
-                DtEmiDupRec = string.IsNullOrWhiteSpace(txtDtEmi.Text) ? null : DateTime.Parse(txtDtEmi.Text),
-                DtRecDupRec = string.IsNullOrWhiteSpace(txtDtPag.Text) ? null : DateTime.Parse(txtDtPag.Text),
-                ValDupRec = ParseDec(txtValDup.Text),
-                ValRecDupRec = ParseDec(txtValPag.Text),
+                DtEmiDupRec = dtEmi,
+                DtRecDupRec = dtPag,
+                ValDupRec = DataHelpers.ToNullableDecimal(txtValDup.Text),
+                ValRecDupRec = DataHelpers.ToNullableDecimal(txtValPag.Text),
                 ObsDupRec = txtObs.Text,
                 CdCli = txtCdCli.Text.Trim(),
                 CdBan = cbBanco.SelectedItem?.ToString()?.Split('-')[0].Trim(),
@@ -441,9 +448,6 @@ public partial class FrmFiDupRec : Form
         }
         catch { stbLabel.Text = "Nenhum registro."; }
     }
-
-    private static decimal? ParseDec(string? s) =>
-        string.IsNullOrWhiteSpace(s) ? null : decimal.TryParse(s.Replace(',', '.'), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
 
     #endregion
 

@@ -23,19 +23,15 @@ public class UnidadeMedidaRepository
     public void Gravar(UnidadeMedida und)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute(@"
-            IF EXISTS (SELECT 1 FROM BsUndMed WHERE CdUndMed = @CdUndMed)
-                UPDATE BsUndMed SET DscUndMed = @DscUndMed, UserName = @UserName, DataHora = GETDATE()
-                WHERE CdUndMed = @CdUndMed
-            ELSE
-                INSERT INTO BsUndMed (CdUndMed, DscUndMed, UserName, DataHora)
-                VALUES (@CdUndMed, @DscUndMed, @UserName, GETDATE())", und);
+        conn.Execute(
+            "EXEC BsUndMedfrm02 @CdUndMed, @DscUndMed, @UserName",
+            und);
     }
 
     public void Excluir(string cdUndMed)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        conn.Execute("DELETE FROM BsUndMed WHERE CdUndMed = @cdUndMed", new { cdUndMed });
+        conn.Execute("EXEC BsUndMedfrm03 @cdUndMed", new { cdUndMed });
     }
 }
 

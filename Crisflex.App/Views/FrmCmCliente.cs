@@ -15,8 +15,8 @@ public partial class FrmCmCliente : Form
     private ToolStripButton btnAv1 = null!, btnAv2 = null!, btnAv3 = null!, btnAv4 = null!;
 
     // Abas
-    private TabControl tabControl = null!;
-    private TabPage tabCadastro = null!, tabFormaPagto = null!, tabEmailPedido = null!;
+    private Panel tabControl = null!;
+    private Panel tabCadastro = null!, tabFormaPagto = null!, tabEmailPedido = null!;
 
     // ── Tab Cadastro ──
     private TextBox txtCdCli = null!, txtRazSocCli = null!, txtLogradCli = null!;
@@ -118,7 +118,10 @@ public partial class FrmCmCliente : Form
                     gb.BackColor = th.BackColor; gb.ForeColor = th.ForeColor;
                     break;
                 case Panel pan:
-                    pan.BackColor = th.BackColor; pan.ForeColor = th.ForeColor;
+                    pan.BackColor = pan.Tag as string == "GridBorder" && th == ThemeManager.Dark
+                        ? th.MenuBorderColor
+                        : th.BackColor;
+                    pan.ForeColor = th.ForeColor;
                     break;
                 case TabControl tc:
                     tc.BackColor = th.BackColor; tc.ForeColor = th.ForeColor;
@@ -127,6 +130,8 @@ public partial class FrmCmCliente : Form
                     continue;
                 case DataGridView dg:
                     dg.BorderStyle = BorderStyle.FixedSingle;
+                    if (th == ThemeManager.Dark)
+                        dg.BorderStyle = BorderStyle.None;
                     dg.BackgroundColor = th.DataGridBackColor;
                     dg.GridColor = th.DataGridGridColor;
                     dg.DefaultCellStyle.BackColor = th.DataGridBackColor;
@@ -165,21 +170,75 @@ public partial class FrmCmCliente : Form
     // ══ TAB CONTROL ══
     private void BuildTabControl()
     {
-        tabControl = new TabControl { Location = new Point(4, 30), Size = new Size(1080, 520) };
+        tabControl = new Panel { Location = new Point(4, 30), Size = new Size(1080, 410) };
+        var btnCadastro = CriarBotaoAba("Cadastro", 0);
+        var btnFormaPagto = CriarBotaoAba("Forma de Pagamento", 70);
+        var btnEmailPedido = CriarBotaoAba("Email / Pedido", btnFormaPagto.Right);
+        var pageArea = new Panel { Location = new Point(0, 24), Size = new Size(1080, 386), Padding = new Padding(1) };
 
-        tabCadastro = new TabPage("Cadastro");
-        tabCadastro.Controls.Add(BuildPainelCadastro());
-        tabControl.TabPages.Add(tabCadastro);
+        tabCadastro = CriarPaginaAba();
+        tabCadastro.Controls.Add(BuildPainelCadastroFixo());
 
-        tabFormaPagto = new TabPage("Forma de Pagamento");
+        tabFormaPagto = CriarPaginaAba();
         tabFormaPagto.Controls.Add(BuildPainelFormaPagto());
-        tabControl.TabPages.Add(tabFormaPagto);
 
-        tabEmailPedido = new TabPage("Email / Pedido");
+        tabEmailPedido = CriarPaginaAba();
         tabEmailPedido.Controls.Add(BuildPainelEmail());
-        tabControl.TabPages.Add(tabEmailPedido);
+        tabFormaPagto.Visible = false;
+        tabEmailPedido.Visible = false;
+
+        pageArea.Controls.Add(tabEmailPedido);
+        pageArea.Controls.Add(tabFormaPagto);
+        pageArea.Controls.Add(tabCadastro);
+
+        void Selecionar(Panel page, Button selectedButton)
+        {
+            tabCadastro.Visible = page == tabCadastro;
+            tabFormaPagto.Visible = page == tabFormaPagto;
+            tabEmailPedido.Visible = page == tabEmailPedido;
+
+            foreach (var button in new[] { btnCadastro, btnFormaPagto, btnEmailPedido })
+                button.BackColor = button == selectedButton ? Color.FromArgb(48, 53, 61) : Color.FromArgb(32, 36, 42);
+        }
+
+        btnCadastro.Click += (_, _) => Selecionar(tabCadastro, btnCadastro);
+        btnFormaPagto.Click += (_, _) => Selecionar(tabFormaPagto, btnFormaPagto);
+        btnEmailPedido.Click += (_, _) => Selecionar(tabEmailPedido, btnEmailPedido);
+
+        tabControl.Controls.Add(btnCadastro);
+        tabControl.Controls.Add(btnFormaPagto);
+        tabControl.Controls.Add(btnEmailPedido);
+        tabControl.Controls.Add(pageArea);
+        Selecionar(tabCadastro, btnCadastro);
 
         Controls.Add(tabControl);
+    }
+
+    private static Panel CriarPaginaAba()
+    {
+        return new Panel
+        {
+            Location = new Point(0, 0),
+            Size = new Size(1078, 384),
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+        };
+    }
+
+    private static Button CriarBotaoAba(string texto, int left)
+    {
+        var width = Math.Max(70, TextRenderer.MeasureText(texto, SystemFonts.DefaultFont).Width + 18);
+        var button = new Button
+        {
+            Text = texto,
+            Location = new Point(left, 0),
+            Size = new Size(width, 24),
+            FlatStyle = FlatStyle.Flat,
+            TabStop = false
+        };
+        button.FlatAppearance.BorderColor = Color.FromArgb(55, 60, 68);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(48, 53, 61);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(70, 78, 88);
+        return button;
     }
 
     // ── PAINEL CADASTRO (TableLayoutPanel) ──
@@ -242,6 +301,96 @@ public partial class FrmCmCliente : Form
         txtIndAtvCli = MkTxt("txtIndAtvCli", 40, 1, "S");
         fl8.Controls.AddRange([lblSigla, txtSiglaCli, lblAtivo, txtIndAtvCli]);
         p.Controls.Add(fl8, 3, 7);
+
+        return p;
+    }
+
+    private Panel BuildPainelCadastroFixo()
+    {
+        var p = new Panel { Dock = DockStyle.Fill, AutoScroll = false };
+
+        AddLblFixo(p, "Cliente :", 16, 16, 90);
+        txtCdCli = AddTxtFixo(p, "txtCdCli", 110, 14, 100, 5, "S");
+        txtCdCli.Leave += (_, _) => BuscarCliente();
+
+        AddLblFixo(p, "Razao Social :", 470, 16, 110);
+        txtRazSocCli = AddTxtFixo(p, "txtRazSocCli", 590, 14, 400, 80, "S");
+
+        AddLblFixo(p, "Endereco :", 16, 56, 90);
+        txtLogradCli = AddTxtFixo(p, "txtLogradCli", 110, 54, 300, 50, "S");
+
+        AddLblFixo(p, "Compl :", 470, 56, 110);
+        txtxCpl = AddTxtFixo(p, "txtxCpl", 590, 54, 160, 60, "S");
+
+        AddLblFixo(p, "Numero :", 760, 56, 70);
+        txtNumLogradCli = AddTxtFixo(p, "txtNumLogradCli", 835, 54, 90, 10, "S");
+
+        AddLblFixo(p, "Bairro :", 470, 96, 110);
+        txtBairroCli = AddTxtFixo(p, "txtBairroCli", 590, 94, 180, 30, "S");
+
+        AddLblFixo(p, "Cidade :", 16, 136, 90);
+        txtCidadeCli = AddTxtFixo(p, "txtCidadeCli", 110, 134, 210, 60, "S");
+
+        AddLblFixo(p, "UF :", 330, 136, 35);
+        cbUFCli = AddCboFixo(p, "cbUFCli", 370, 134, 65, "N",
+            ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]);
+
+        AddLblFixo(p, "CEP :", 450, 136, 55);
+        txtCepCli = AddTxtFixo(p, "txtCepCli", 510, 134, 120, 10, "S");
+        txtCepCli.Leave += (_, _) => FormatarCep(txtCepCli);
+
+        AddLblFixo(p, "CNPJ/CPF :", 640, 136, 90);
+        txtCGCCli = AddTxtFixo(p, "txtCGCCli", 735, 134, 170, 18, "S");
+        txtCGCCli.Leave += (_, _) => ValidarDocumento();
+
+        AddLblFixo(p, "I.Est. :", 16, 176, 90);
+        txtInsEstCli = AddTxtFixo(p, "txtInsEstCli", 110, 174, 170, 15, "S");
+
+        AddLblFixo(p, "DDD :", 470, 176, 110);
+        txtDDDCli = AddTxtFixo(p, "txtDDDCli", 590, 174, 60, 5, "S");
+
+        AddLblFixo(p, "Telefone :", 16, 216, 90);
+        txtFoneCli = AddTxtFixo(p, "txtFoneCli", 110, 214, 170, 20, "S");
+        txtFoneCli.Leave += (_, _) => FormatarTelefone(txtFoneCli);
+
+        AddLblFixo(p, "Fax :", 470, 216, 110);
+        txtFaxCli = AddTxtFixo(p, "txtFaxCli", 590, 214, 140, 20, "S");
+        txtFaxCli.Leave += (_, _) => FormatarTelefone(txtFaxCli);
+
+        AddLblFixo(p, "Tel.2 :", 735, 216, 55);
+        txtTelexCli = AddTxtFixo(p, "txtTelexCli", 795, 214, 140, 20, "S");
+
+        AddLblFixo(p, "Contato :", 16, 256, 90);
+        txtConCli = AddTxtFixo(p, "txtConCli", 110, 254, 180, 20, "N");
+
+        AddLblFixo(p, "Cod.IBGE :", 470, 256, 110);
+        txtCodIBGEMunicipio = AddTxtFixo(p, "txtCodIBGEMunicipio", 590, 254, 110, 7, "S");
+
+        AddLblFixo(p, "Cod.Bacen :", 710, 256, 90);
+        txtCodBacen = AddTxtFixo(p, "txtCodBacen", 805, 254, 110, 4, "S");
+
+        AddLblFixo(p, "Tipo Doc :", 16, 296, 90);
+        cbTipoDoc = AddCboFixo(p, "cbTipoDoc", 110, 294, 170, "N", ["", "CPF", "CNPJ", "Estrangeiro"]);
+        cbTipoDoc.SelectedIndexChanged += (_, _) =>
+        {
+            txtCGCCli.MaxLength = cbTipoDoc.SelectedIndex == 1 ? 14 : (cbTipoDoc.SelectedIndex == 2 ? 11 : 18);
+            txtCGCCli.Text = "";
+        };
+
+        AddLblFixo(p, "Tipo Contrib. :", 470, 296, 110);
+        cbIndIEDest = AddCboFixo(p, "cbIndIEDest", 590, 294, 260, "N", ["", "1-Contribuinte ICMS", "2-Contribuinte Isento", "3-Nao Contribuinte"]);
+
+        AddLblFixo(p, "Suframa :", 16, 336, 90);
+        txtISUF = AddTxtFixo(p, "txtISUF", 110, 334, 220, 9, "S");
+
+        AddLblFixo(p, "I.Mun. :", 470, 336, 110);
+        txtIM = AddTxtFixo(p, "txtIM", 590, 334, 200, 15, "S");
+
+        AddLblFixo(p, "Sigla :", 800, 336, 60);
+        txtSiglaCli = AddTxtFixo(p, "txtSiglaCli", 865, 334, 70, 4, "S");
+
+        AddLblFixo(p, "Ativo :", 945, 336, 50);
+        txtIndAtvCli = AddTxtFixo(p, "txtIndAtvCli", 1000, 334, 50, 1, "S");
 
         return p;
     }
@@ -352,14 +501,39 @@ public partial class FrmCmCliente : Form
     { var gb = new GroupBox { Text = title, Width = w, Height = h, FlatStyle = FlatStyle.Flat }; build(gb); p.Controls.Add(gb, 1, r); p.SetColumnSpan(gb, p.ColumnCount > 1 ? p.ColumnCount - 1 : 1); }
 
     // ══ GRID ══
+    private static Label AddLblFixo(Control parent, string text, int x, int y, int w)
+    {
+        var label = new Label { Text = text, Location = new Point(x, y), Size = new Size(w, 21), TextAlign = ContentAlignment.MiddleRight };
+        parent.Controls.Add(label);
+        return label;
+    }
+
+    private static TextBox AddTxtFixo(Control parent, string name, int x, int y, int w, int max, string tag)
+    {
+        var textBox = MkTxt(name, w, max, tag);
+        textBox.Location = new Point(x, y);
+        textBox.Size = new Size(w, 23);
+        parent.Controls.Add(textBox);
+        return textBox;
+    }
+
+    private static ComboBox AddCboFixo(Control parent, string name, int x, int y, int w, string tag, string[] itens)
+    {
+        var comboBox = MkCbo(name, w, tag, itens);
+        comboBox.Location = new Point(x, y);
+        comboBox.Size = new Size(w, 23);
+        parent.Controls.Add(comboBox);
+        return comboBox;
+    }
+
     private void BuildGrid()
     {
-        fraGrid = new GroupBox { Text = "", Location = new Point(4, 558), Size = new Size(1080, 135), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+        fraGrid = new GroupBox { Text = "", Location = new Point(4, 446), Size = new Size(1080, 247), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
         var lblBusca = new Label { Text = "Busca :", Location = new Point(8, 18), Size = new Size(50, 21), Font = new Font("Tahoma", 8.25f, FontStyle.Regular) };
         txtBusca = new TextBox { Location = new Point(60, 16), Width = 380, MaxLength = 100, BorderStyle = BorderStyle.FixedSingle };
         btnBusca = new Button { Text = "🔍", Location = new Point(450, 14), Size = new Size(35, 24), FlatStyle = FlatStyle.Flat };
         btnBusca.Click += (_, _) => CarregarGrid();
-        grdClientes = new DataGridView { Location = new Point(8, 48), Size = new Size(1060, 78), AllowUserToAddRows = false, AllowUserToDeleteRows = false, ReadOnly = true, SelectionMode = DataGridViewSelectionMode.FullRowSelect, RowHeadersVisible = false, Font = new Font("Tahoma", 8.25f, FontStyle.Regular), BorderStyle = BorderStyle.FixedSingle };
+        grdClientes = new DataGridView { Location = new Point(8, 48), Size = new Size(1060, 190), AllowUserToAddRows = false, AllowUserToDeleteRows = false, ReadOnly = true, SelectionMode = DataGridViewSelectionMode.FullRowSelect, RowHeadersVisible = false, Font = new Font("Tahoma", 8.25f, FontStyle.Regular), BorderStyle = BorderStyle.FixedSingle };
         grdClientes.CellClick += GrdCellClick;
         fraGrid.Controls.AddRange([lblBusca, txtBusca, btnBusca, grdClientes]);
         Controls.Add(fraGrid);
@@ -429,7 +603,7 @@ public partial class FrmCmCliente : Form
 
     private void LimparTela()
     {
-        foreach (var tp in tabControl.TabPages.Cast<TabPage>()) foreach (Control c in AllCtrls(tp)) if (c is TextBox tb && tb.Name != "txtCdCli") tb.Text = "";
+        foreach (var tp in new[] { tabCadastro, tabFormaPagto, tabEmailPedido }) foreach (Control c in AllCtrls(tp)) if (c is TextBox tb && tb.Name != "txtCdCli") tb.Text = "";
         txtCdCli.Text = ""; txtCdCli.Focus(); CarregarGrid();
     }
     private static IEnumerable<Control> AllCtrls(Control p) { foreach (Control c in p.Controls) { yield return c; if (c is not TabControl) foreach (var f in AllCtrls(c)) yield return f; } }

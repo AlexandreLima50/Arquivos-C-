@@ -184,7 +184,7 @@ public partial class FrmMtMovEst : Form
         if (string.IsNullOrWhiteSpace(cdTxt)) { stbLabel.Text = "Necessário o tipo de movimento"; return; }
         if (string.IsNullOrWhiteSpace(txtQtdMov.Text)) { stbLabel.Text = "Necessário a quantidade"; return; }
 
-        if (decimal.TryParse(txtSldEst.Text, out var saldo) && saldo < 0)
+        if (DataHelpers.TryParseDecimal(txtSldEst.Text, out var saldo) && saldo < 0)
         {
             if (MessageBox.Show("Saldo Negativo, confirma a inclusão?", "Crisflex",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -198,11 +198,11 @@ public partial class FrmMtMovEst : Form
         {
             var mov = new MovEstoque
             {
-                NumLanEst = int.Parse(txtNumLanEst.Text),
+                NumLanEst = int.TryParse(txtNumLanEst.Text, out var numLanEst) ? numLanEst : 0,
                 DtMov = DateTime.TryParse(txtDtMov.Text, out var dt) ? dt : DateTime.Now,
                 CdMatPri = cdMat,
-                CdTpMov = byte.Parse(cdTxt.Split('-')[0].Trim()),
-                QtdMov = decimal.TryParse(txtQtdMov.Text, out var q) ? q : 0,
+                CdTpMov = byte.TryParse(cdTxt.Split('-')[0].Trim(), out var cdTpMov) ? cdTpMov : (byte)0,
+                QtdMov = DataHelpers.ToDecimalOrZero(txtQtdMov.Text),
                 NumRAS = txtNumRAS.Text,
                 ObsMov = txtObsMov.Text,
                 UserName = SessionManager.Ini.Usuario
@@ -215,7 +215,7 @@ public partial class FrmMtMovEst : Form
             _repo.AtualizarNumeroLancamento(mov.NumLanEst);
 
             // Atualiza saldo
-            _repo.AtualizarSaldo(cdMat, decimal.TryParse(txtSldEst.Text, out var sld) ? sld : 0);
+            _repo.AtualizarSaldo(cdMat, DataHelpers.ToDecimalOrZero(txtSldEst.Text));
 
             stbLabel.Text = $"Lançamento {mov.NumLanEst} gravado com sucesso.";
             BuscarMateriaPrima();

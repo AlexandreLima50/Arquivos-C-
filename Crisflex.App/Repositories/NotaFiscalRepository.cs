@@ -51,8 +51,29 @@ public class NotaFiscalRepository
     public Pedido? BuscarPedidoPorNumero(int numPed)
     {
         using var conn = DatabaseHelper.OpenConnection();
-        return conn.QueryFirstOrDefault<Pedido>(
-            "SELECT * FROM CmPedido WHERE NumPed = @numPed", new { numPed });
+        return conn.QueryFirstOrDefault<Pedido>(@"
+            SELECT
+                p.NumPed,
+                p.DataPed,
+                p.CdCli,
+                c.RazSocCli,
+                p.NumPedCli,
+                p.NumPecaCli,
+                p.CdPro,
+                pr.DscPro,
+                pr.PreVenPro,
+                p.CdStPed,
+                p.DataEnt,
+                p.QtdPed,
+                p.QtdEnt,
+                p.QtdProc,
+                p.QtdSaldo,
+                p.UserName,
+                p.DataHora
+            FROM CmPedido p
+            LEFT JOIN CmCliente c ON c.CdCli = p.CdCli
+            LEFT JOIN CmProduto pr ON pr.CdPro = p.CdPro
+            WHERE p.NumPed = @numPed", new { numPed });
     }
 
     // ═══════════════════════════════════════════════════
@@ -79,24 +100,24 @@ public class NotaFiscalRepository
         using var conn = DatabaseHelper.OpenConnection();
         return conn.Query<NotaFiscalItem>(@"
             SELECT 
-                pi.NumPed,
-                pi.SeqItem AS ItNF,
-                pi.CdPro,
-                pi.DscPro,
-                pi.QtdPed AS QtdItNF,
-                pi.PrecoUnit AS ValUniItNF,
-                pi.TotalItem AS ValTotItNF,
+                ped.NumPed,
+                1 AS ItNF,
+                ped.CdPro,
+                p.DscPro,
+                ped.QtdSaldo AS QtdItNF,
+                COALESCE(p.PreVenPro, 0) AS ValUniItNF,
+                COALESCE(ped.QtdSaldo, 0) * COALESCE(p.PreVenPro, 0) AS ValTotItNF,
                 0 AS NF,
                 COALESCE(p.AliICMPro, 0) AS AliICMS,
                 COALESCE(p.AliIPIPro, 0) AS AliIPI,
-                0 AS ValIPI,
+                (COALESCE(ped.QtdSaldo, 0) * COALESCE(p.PreVenPro, 0)) * COALESCE(p.AliIPIPro, 0) / 100 AS ValIPI,
                 p.CdClaFisPro AS CdClaFis,
-                p.SitTrib AS SitTrib,
-                p.CdUndMedPro AS CdUndMed
-            FROM CmPedidoItem pi
-            LEFT JOIN CmProduto p ON p.CdPro = pi.CdPro
-            WHERE pi.NumPed = @numPed
-            ORDER BY pi.SeqItem",
+                NULL AS SitTrib,
+                p.CdUndMed AS CdUndMed
+            FROM CmPedido ped
+            LEFT JOIN CmProduto p ON p.CdPro = ped.CdPro
+            WHERE ped.NumPed = @numPed
+              AND ISNULL(ped.QtdSaldo, 0) > 0",
             new { numPed }).AsList();
     }
 
@@ -119,9 +140,7 @@ public class NotaFiscalRepository
             {
                 conn.Execute(@"
                     UPDATE CmNF SET
-                        SerieNF = @SerieNF,
                         DatEmiNF = @DatEmiNF,
-                        ModNF = @ModNF,
                         CdNatOpe = @CdNatOpe,
                         NumPed = @NumPed,
                         CdCli = @CdCli,
@@ -148,7 +167,7 @@ public class NotaFiscalRepository
             {
                 conn.Execute(@"
                     INSERT INTO CmNF (
-                        NF, SerieNF, DatEmiNF, ModNF, CdNatOpe,
+                        NF, DatEmiNF, CdNatOpe,
                         NumPed, CdCli, RazSocCli,
                         DatSaiNF, HoraSaiNF,
                         BaseCalICMS, ValICMS, BaseCalICMSSub, ValICMSSub,
@@ -156,7 +175,7 @@ public class NotaFiscalRepository
                         ValTotIPI, ValDesc, ValTotNF,
                         CdStNF, UserName, DataHora
                     ) VALUES (
-                        @NF, @SerieNF, @DatEmiNF, @ModNF, @CdNatOpe,
+                        @NF, @DatEmiNF, @CdNatOpe,
                         @NumPed, @CdCli, @RazSocCli,
                         @DatSaiNF, @HoraSaiNF,
                         @BaseCalICMS, @ValICMS, @BaseCalICMSSub, @ValICMSSub,
@@ -201,15 +220,113 @@ public class NotaFiscalRepository
     // EXCLUSÃO (cabeçalho + itens em cascata)
     // ═══════════════════════════════════════════════════
 
+    public void GravarNotaFiscalCompletaViaProcedures(NotaFiscal cabecalho, List<NotaFiscalItem> itens)
+    {
+        using var conn = DatabaseHelper.OpenConnection();
+        using var tran = conn.BeginTransaction();
+        try
+        {
+            // A tela C# ainda cobre apenas a NF simplificada. Os campos fiscais/logisticos
+            // que existem no VB6 ficam com defaults ate a tela completa ser migrada.
+            conn.Execute(@"
+                EXEC CmNFfrm02
+                    @NF, @ES, @CdNatOpe, @DatEmiNF, @DatSaiNF, @HoraSaiNF,
+                    @CdStNF, @CdCli, @BaseCalICMS, @ValICMS, @BaseCalICMSSub, @ValICMSSub,
+                    @ValTotPro, @ValFrete, @ValSeguro, @OutDesAce, @ValTotIPI, @ValTotNF,
+                    @CdTra, @FretePorConta, @PlacaVeiculo, @UFVeiculo, @QtdVol, @EspVol,
+                    @MarcaVol, @NumVol, @PesoBruto, @PesoLiq, @Obs1, @Obs2, @Obs3, @Obs4,
+                    @Obs5, @Obs6, @Obs7, @Obs8, @Obs9, @Obs10, @UserName, @AdCli1, @AdCli2",
+                new
+                {
+                    cabecalho.NF,
+                    ES = "S",
+                    CdNatOpe = cabecalho.CdNatOpe ?? "",
+                    DatEmiNF = cabecalho.DatEmiNF ?? DateTime.Today,
+                    DatSaiNF = cabecalho.DatSaiNF ?? cabecalho.DatEmiNF ?? DateTime.Today,
+                    HoraSaiNF = cabecalho.HoraSaiNF ?? "",
+                    CdStNF = cabecalho.CdStNF ?? 10,
+                    cabecalho.CdCli,
+                    BaseCalICMS = cabecalho.BaseCalICMS ?? 0m,
+                    ValICMS = cabecalho.ValICMS ?? 0m,
+                    BaseCalICMSSub = cabecalho.BaseCalICMSSub ?? 0m,
+                    ValICMSSub = cabecalho.ValICMSSub ?? 0m,
+                    ValTotPro = cabecalho.ValTotPro ?? 0m,
+                    ValFrete = cabecalho.ValFrete ?? 0m,
+                    ValSeguro = cabecalho.ValSeguro ?? 0m,
+                    OutDesAce = cabecalho.OutDesAce ?? 0m,
+                    ValTotIPI = cabecalho.ValTotIPI ?? 0m,
+                    ValTotNF = cabecalho.ValTotNF ?? 0m,
+                    CdTra = (int?)null,
+                    FretePorConta = "",
+                    PlacaVeiculo = "",
+                    UFVeiculo = "",
+                    QtdVol = "",
+                    EspVol = "",
+                    MarcaVol = "",
+                    NumVol = "",
+                    PesoBruto = "",
+                    PesoLiq = "",
+                    Obs1 = "",
+                    Obs2 = "",
+                    Obs3 = "",
+                    Obs4 = "",
+                    Obs5 = "",
+                    Obs6 = "",
+                    Obs7 = "",
+                    Obs8 = "",
+                    Obs9 = "",
+                    Obs10 = "",
+                    UserName = cabecalho.UserName ?? "",
+                    AdCli1 = "",
+                    AdCli2 = ""
+                }, tran);
+
+            conn.Execute(
+                "IF COL_LENGTH('CmNF', 'ValDesc') IS NOT NULL UPDATE CmNF SET ValDesc = @ValDesc WHERE NF = @NF",
+                new { cabecalho.NF, ValDesc = cabecalho.ValDesc ?? 0m }, tran);
+
+            conn.Execute("DELETE FROM CmItNF WHERE NF = @NF", new { cabecalho.NF }, tran);
+
+            if (itens.Count > 0)
+            {
+                conn.Execute(@"
+                    EXEC CmNFfrm08
+                        @NF, @ItNF, @CdPro, @DscPro, @CdClaFis, @SitTrib, @CdUndMed,
+                        @QtdItNF, @ValUniItNF, @ValTotItNF, @AliICMS, @AliIPI, @ValIPI",
+                    itens.Select(i => new
+                    {
+                        i.NF,
+                        i.ItNF,
+                        i.CdPro,
+                        DscPro = i.DscPro ?? "",
+                        CdClaFis = i.CdClaFis ?? "",
+                        SitTrib = i.SitTrib ?? "",
+                        CdUndMed = i.CdUndMed ?? "",
+                        i.QtdItNF,
+                        i.ValUniItNF,
+                        i.ValTotItNF,
+                        AliICMS = i.AliICMS ?? 0d,
+                        AliIPI = i.AliIPI ?? 0d,
+                        i.ValIPI
+                    }), tran);
+            }
+
+            tran.Commit();
+        }
+        catch
+        {
+            tran.Rollback();
+            throw;
+        }
+    }
+
     public void Excluir(int nf)
     {
         using var conn = DatabaseHelper.OpenConnection();
         using var tran = conn.BeginTransaction();
         try
         {
-            conn.Execute("DELETE FROM CmItNF WHERE NF = @nf",
-                new { nf }, tran);
-            conn.Execute("DELETE FROM CmNF WHERE NF = @nf",
+            conn.Execute("EXEC CmNFfrm03 @nf",
                 new { nf }, tran);
             tran.Commit();
         }

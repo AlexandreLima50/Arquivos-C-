@@ -26,6 +26,8 @@ public partial class FrmEpFicTec : Form
     {
         _currentTheme = ThemeManager.LoadTheme();
         InitializeComponent();
+        SubstituirAbasNativas(tabMain);
+        SubstituirAbasNativas(tabPlanoSub);
         ConfigurarColunasGrids();
         VincularEventos();
         Load += async (_, _) =>
@@ -299,6 +301,9 @@ public partial class FrmEpFicTec : Form
             if (!string.IsNullOrWhiteSpace(prod.CdCliPro)) BuscarCliente();
             if (!string.IsNullOrWhiteSpace(prod.CdFerPro)) BuscarFerramenta();
             if (!string.IsNullOrWhiteSpace(prod.CdCpPro)) BuscarComposto();
+            OnPlanoChanged();
+            CarregarGradeProdCp();
+            OnPlanoSubTabChanged();
             stbLabel.Text = $"Produto {cd} carregado.";
         }
         catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
@@ -349,8 +354,15 @@ public partial class FrmEpFicTec : Form
     {
         var txt = cbCdCp.Text.Trim();
         if (string.IsNullOrWhiteSpace(txt)) { txtCdCpPro.Text = ""; return; }
-        var cd = txt.Split('-')[0].Trim();
+        var cd = ObterCodigoCombo(txt);
         txtCdCpPro.Text = cd;
+    }
+
+    private static string ObterCodigoCombo(string texto)
+    {
+        var valor = texto.Trim();
+        var separador = valor.IndexOf(" - ", StringComparison.Ordinal);
+        return separador >= 0 ? valor[..separador].Trim() : valor;
     }
 
     #endregion
@@ -369,13 +381,13 @@ public partial class FrmEpFicTec : Form
                 NumPecaPro = txtNumPecaPro.Text,
                 CdCliPro = cbCdCli.Text.Trim(),
                 IndAtvPro = txtIndAtvPro.Text,
-                TempoProcPro = string.IsNullOrWhiteSpace(txtTempoProcPro.Text) ? null : double.Parse(txtTempoProcPro.Text),
-                CompPro = string.IsNullOrWhiteSpace(txtCompPro.Text) ? null : double.Parse(txtCompPro.Text),
-                NumCavPro = string.IsNullOrWhiteSpace(txtNumCavPro.Text) ? null : (byte?)byte.Parse(txtNumCavPro.Text),
-                PesLiqUniPro = string.IsNullOrWhiteSpace(txtPesLiqUniPro.Text) ? null : double.Parse(txtPesLiqUniPro.Text),
-                QtdLotEcoPro = string.IsNullOrWhiteSpace(txtQtdLotEcoPro.Text) ? null : double.Parse(txtQtdLotEcoPro.Text),
+                TempoProcPro = DataHelpers.ToNullableDouble(txtTempoProcPro.Text),
+                CompPro = DataHelpers.ToNullableDouble(txtCompPro.Text),
+                NumCavPro = byte.TryParse(txtNumCavPro.Text, out var numCav) ? numCav : null,
+                PesLiqUniPro = DataHelpers.ToNullableDouble(txtPesLiqUniPro.Text),
+                QtdLotEcoPro = DataHelpers.ToNullableDouble(txtQtdLotEcoPro.Text),
                 CdFerPro = cbCdFer.Text.Trim(),
-                CdCpPro = cbCdCp.Text.Trim(),
+                CdCpPro = ObterCodigoCombo(cbCdCp.Text),
                 UserName = SessionManager.Ini.Usuario
             };
             _repo.GravarFichaTecnica(p);
@@ -967,6 +979,92 @@ public partial class FrmEpFicTec : Form
     #endregion
 
     #region Utilidades
+
+    private void SubstituirAbasNativas(TabControl tabControl)
+    {
+        if (tabControl.Parent is null)
+            return;
+
+        var parent = tabControl.Parent;
+        var childIndex = parent.Controls.GetChildIndex(tabControl);
+        var host = new Panel
+        {
+            Name = "pnl" + tabControl.Name,
+            Location = tabControl.Location,
+            Size = tabControl.Size,
+            Anchor = tabControl.Anchor
+        };
+        var pageArea = new Panel
+        {
+            Location = new Point(0, 24),
+            Size = new Size(tabControl.Width, tabControl.Height - 24),
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            Padding = new Padding(1)
+        };
+
+        var pages = new List<(TabPage Tab, Panel Panel, Button Button)>();
+        var left = 0;
+        foreach (TabPage tabPage in tabControl.TabPages)
+        {
+            var pagePanel = new Panel
+            {
+                Location = Point.Empty,
+                Size = pageArea.ClientSize,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+
+            while (tabPage.Controls.Count > 0)
+            {
+                var control = tabPage.Controls[0];
+                tabPage.Controls.Remove(control);
+                pagePanel.Controls.Add(control);
+            }
+
+            var buttonWidth = Math.Max(70, TextRenderer.MeasureText(tabPage.Text, Font).Width + 18);
+            var button = new Button
+            {
+                Text = tabPage.Text,
+                Location = new Point(left, 0),
+                Size = new Size(buttonWidth, 24),
+                FlatStyle = FlatStyle.Flat,
+                TabStop = false
+            };
+            button.FlatAppearance.BorderColor = Color.FromArgb(55, 60, 68);
+            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(48, 53, 61);
+            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(70, 78, 88);
+            left += buttonWidth;
+
+            pages.Add((tabPage, pagePanel, button));
+            pageArea.Controls.Add(pagePanel);
+            host.Controls.Add(button);
+        }
+
+        void Selecionar(TabPage selectedTab)
+        {
+            foreach (var page in pages)
+            {
+                var selected = page.Tab == selectedTab;
+                page.Panel.Visible = selected;
+                page.Button.BackColor = selected ? Color.FromArgb(48, 53, 61) : Color.FromArgb(32, 36, 42);
+                page.Button.ForeColor = Color.White;
+            }
+        }
+
+        foreach (var page in pages)
+        {
+            page.Button.Click += (_, _) =>
+            {
+                tabControl.SelectedTab = page.Tab;
+                Selecionar(page.Tab);
+            };
+        }
+
+        host.Controls.Add(pageArea);
+        parent.Controls.Remove(tabControl);
+        parent.Controls.Add(host);
+        parent.Controls.SetChildIndex(host, childIndex);
+        Selecionar(tabControl.SelectedTab ?? pages[0].Tab);
+    }
 
     private void AtualizarGrids()
     {

@@ -267,7 +267,6 @@ partial class FrmMtMovEst
         KeyPreview = true;
         Name = "FrmMtMovEst";
         ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
         Text = "Movimento de Estoque";
 
         tspToolbar.ResumeLayout(false);

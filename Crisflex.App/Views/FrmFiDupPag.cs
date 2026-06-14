@@ -389,7 +389,17 @@ public partial class FrmFiDupPag : Form
         var cdFor = cdForText.Split('-')[0].Trim();
         if (string.IsNullOrWhiteSpace(txtNumDup.Text)) { stbLabel.Text = "Duplicata é obrigatória"; txtNumDup.Focus(); return; }
         if (string.IsNullOrWhiteSpace(txtDtVen.Text)) { stbLabel.Text = "Data de Vencto é obrigatória"; txtDtVen.Focus(); return; }
+        if (!DateTime.TryParse(txtDtVen.Text, out var dtVen)) { stbLabel.Text = "Data de Vencto invalida"; txtDtVen.Focus(); return; }
+        if (!string.IsNullOrWhiteSpace(txtNFFor.Text) && !int.TryParse(txtNFFor.Text, out _)) { stbLabel.Text = "NF invalida"; txtNFFor.Focus(); return; }
+        if (!string.IsNullOrWhiteSpace(txtNumBor.Text) && !int.TryParse(txtNumBor.Text, out _)) { stbLabel.Text = "Pedido invalido"; txtNumBor.Focus(); return; }
+        if (!string.IsNullOrWhiteSpace(txtDtEmi.Text) && !DateTime.TryParse(txtDtEmi.Text, out _)) { stbLabel.Text = "Data de Emissao invalida"; txtDtEmi.Focus(); return; }
+        if (!string.IsNullOrWhiteSpace(txtDtPag.Text) && !DateTime.TryParse(txtDtPag.Text, out _)) { stbLabel.Text = "Data de Pagto invalida"; txtDtPag.Focus(); return; }
         if (!ValidationHelpers.ProcuraVermelho(this)) return;
+
+        int? nfFor = int.TryParse(txtNFFor.Text, out var nfForValor) ? nfForValor : null;
+        int? numBor = int.TryParse(txtNumBor.Text, out var numBorValor) ? numBorValor : null;
+        DateTime? dtEmi = DateTime.TryParse(txtDtEmi.Text, out var dtEmiValor) ? dtEmiValor : null;
+        DateTime? dtPag = DateTime.TryParse(txtDtPag.Text, out var dtPagValor) ? dtPagValor : null;
 
         try
         {
@@ -397,21 +407,21 @@ public partial class FrmFiDupPag : Form
             {
                 CdFor = cdFor,
                 NumDupPag = txtNumDup.Text.Trim(),
-                DtVenDupPag = DateTime.Parse(txtDtVen.Text),
-                NFFor = string.IsNullOrWhiteSpace(txtNFFor.Text) ? null : int.Parse(txtNFFor.Text),
-                NumBor = string.IsNullOrWhiteSpace(txtNumBor.Text) ? null : int.Parse(txtNumBor.Text),
-                DtEmiDupPag = string.IsNullOrWhiteSpace(txtDtEmi.Text) ? null : DateTime.Parse(txtDtEmi.Text),
-                DtPgmDupPag = string.IsNullOrWhiteSpace(txtDtPag.Text) ? null : DateTime.Parse(txtDtPag.Text),
-                ValDupPag = ParseDec(txtValDup.Text),
-                ValPagDupPag = ParseDec(txtValPag.Text),
+                DtVenDupPag = dtVen,
+                NFFor = nfFor,
+                NumBor = numBor,
+                DtEmiDupPag = dtEmi,
+                DtPgmDupPag = dtPag,
+                ValDupPag = DataHelpers.ToNullableDecimal(txtValDup.Text),
+                ValPagDupPag = DataHelpers.ToNullableDecimal(txtValPag.Text),
                 ObsDupPag = txtObs.Text,
                 CdBan = cbBanco.SelectedItem?.ToString()?.Split('-')[0].Trim(),
                 NumCC = txtNumCC.Text,
-                Multa = ParseDec(txtMulta.Text),
-                JurosAD = ParseDec(txtJuros.Text),
-                ValTotTit = ParseDec(txtValTot.Text),
-                ValTotAcr = ParseDec(txtValTotAcr.Text),
-                ValAcr = ParseDec(txtValAcr.Text),
+                Multa = DataHelpers.ToNullableDecimal(txtMulta.Text),
+                JurosAD = DataHelpers.ToNullableDecimal(txtJuros.Text),
+                ValTotTit = DataHelpers.ToNullableDecimal(txtValTot.Text),
+                ValTotAcr = DataHelpers.ToNullableDecimal(txtValTotAcr.Text),
+                ValAcr = DataHelpers.ToNullableDecimal(txtValAcr.Text),
                 RecebeBoleto = cbRecebeBoleto.Text,
                 UserName = SessionManager.Ini.Usuario
             };
@@ -451,9 +461,6 @@ public partial class FrmFiDupPag : Form
         }
         catch { stbLabel.Text = "Nenhum registro."; }
     }
-
-    private static decimal? ParseDec(string? s) =>
-        string.IsNullOrWhiteSpace(s) ? null : decimal.TryParse(s.Replace(',', '.'), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
 
     #endregion
 

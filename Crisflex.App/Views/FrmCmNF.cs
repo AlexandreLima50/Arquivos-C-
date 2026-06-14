@@ -36,6 +36,7 @@ public partial class FrmCmNF : Form
     private TextBox txtBusca = null!;
     private Button btnBusca = null!;
     private DataGridView grdNFs = null!;
+    private bool _calculandoTotais;
 
     // Status
     private StatusStrip stbBar = null!;
@@ -129,11 +130,15 @@ public partial class FrmCmNF : Form
                     gb.ForeColor = th.ForeColor;
                     break;
                 case Panel pn:
-                    pn.BackColor = th.BackColor;
+                    pn.BackColor = pn.Tag as string == "GridBorder" && th == ThemeManager.Dark
+                        ? th.MenuBorderColor
+                        : th.BackColor;
                     pn.ForeColor = th.ForeColor;
                     break;
                 case DataGridView dg:
                     dg.BorderStyle = BorderStyle.FixedSingle;
+                    if (th == ThemeManager.Dark)
+                        dg.BorderStyle = BorderStyle.None;
                     dg.BackgroundColor = th.DataGridBackColor;
                     dg.GridColor = th.DataGridGridColor;
                     dg.DefaultCellStyle.BackColor = th.DataGridBackColor;
@@ -356,16 +361,23 @@ public partial class FrmCmNF : Form
             Font = new Font("Tahoma", 8.25f, FontStyle.Bold)
         };
 
-        grdItens = new DataGridView
+        var gridBorder = new Panel
         {
+            Tag = "GridBorder",
             Location = new Point(8, 22),
             Size = new Size(1064, 328),
+            Padding = new Padding(1)
+        };
+
+        grdItens = new DataGridView
+        {
+            Dock = DockStyle.Fill,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             RowHeadersVisible = false,
             Font = new Font("Tahoma", 8.25f, FontStyle.Regular),
-            BorderStyle = BorderStyle.FixedSingle,
+            BorderStyle = BorderStyle.None,
             AutoGenerateColumns = false
         };
         grdItens.Columns.AddRange(
@@ -381,7 +393,8 @@ public partial class FrmCmNF : Form
             new DataGridViewTextBoxColumn { Name = "CdClaFis", HeaderText = "NCM", Width = 75, DataPropertyName = "CdClaFis" },
             new DataGridViewTextBoxColumn { Name = "CdUndMed", HeaderText = "Un", Width = 45, DataPropertyName = "CdUndMed" }
         );
-        grpItens.Controls.Add(grdItens);
+        gridBorder.Controls.Add(grdItens);
+        grpItens.Controls.Add(gridBorder);
 
         Controls.Add(grpItens);
     }
@@ -404,7 +417,6 @@ public partial class FrmCmNF : Form
             Font = new Font("Tahoma", 9f, FontStyle.Bold),
             TextAlign = HorizontalAlignment.Right
         };
-        txtValTotPro.TextChanged += (_, _) => CalcularTotais();
         Controls.Add(txtValTotPro);
 
         Controls.Add(MkLbl(300, y, 90, "Valor Frete :", false));
@@ -541,17 +553,24 @@ public partial class FrmCmNF : Form
         btnBusca.Click += (_, _) => CarregarGrid();
         fraGrid.Controls.Add(btnBusca);
 
-        grdNFs = new DataGridView
+        var gridBorder = new Panel
         {
+            Tag = "GridBorder",
             Location = new Point(8, 46),
             Size = new Size(1064, 142),
+            Padding = new Padding(1)
+        };
+
+        grdNFs = new DataGridView
+        {
+            Dock = DockStyle.Fill,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
             ReadOnly = true,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             RowHeadersVisible = false,
             Font = new Font("Tahoma", 8.25f, FontStyle.Regular),
-            BorderStyle = BorderStyle.FixedSingle,
+            BorderStyle = BorderStyle.None,
             AutoGenerateColumns = false
         };
         grdNFs.Columns.AddRange(
@@ -564,7 +583,8 @@ public partial class FrmCmNF : Form
             new DataGridViewTextBoxColumn { Name = "ValTotNF", HeaderText = "Valor Total", Width = 120, DataPropertyName = "ValTotNF", DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } }
         );
         grdNFs.CellDoubleClick += (_, e) => CarregarNFDoGrid(e.RowIndex);
-        fraGrid.Controls.Add(grdNFs);
+        gridBorder.Controls.Add(grdNFs);
+        fraGrid.Controls.Add(gridBorder);
 
         Controls.Add(fraGrid);
     }
@@ -702,6 +722,11 @@ public partial class FrmCmNF : Form
 
     private void CalcularTotais()
     {
+        if (_calculandoTotais) return;
+        _calculandoTotais = true;
+        try
+        {
+
         // Valor total produtos = soma do ValTotItNF de cada item
         var totPro = _itens.Sum(i => i.ValTotItNF);
         txtValTotPro.Text = totPro.ToString("N2");
@@ -723,19 +748,26 @@ public partial class FrmCmNF : Form
         txtValTotIPI.Text = totIPI.ToString("N2");
 
         // Valor total NF = Total Produtos + Frete + Seguro + Outras Desp + IPI - Desconto
-        decimal valFrete = decimal.TryParse(txtValFrete.Text, out var vf) ? vf : 0;
-        decimal valSeguro = decimal.TryParse(txtValSeguro.Text, out var vs) ? vs : 0;
-        decimal outDesAce = decimal.TryParse(txtOutDesAce.Text, out var od) ? od : 0;
-        decimal valDesc = decimal.TryParse(txtValDesc.Text, out var vd) ? vd : 0;
+        decimal valFrete = DataHelpers.ToDecimalOrZero(txtValFrete.Text);
+        decimal valSeguro = DataHelpers.ToDecimalOrZero(txtValSeguro.Text);
+        decimal outDesAce = DataHelpers.ToDecimalOrZero(txtOutDesAce.Text);
+        decimal valDesc = DataHelpers.ToDecimalOrZero(txtValDesc.Text);
 
         var valTotNF = totPro + valFrete + valSeguro + outDesAce + totIPI - valDesc;
         txtValTotNF.Text = valTotNF.ToString("N2");
+        }
+        finally
+        {
+            _calculandoTotais = false;
+        }
     }
 
     private void Gravar()
     {
         if (string.IsNullOrWhiteSpace(txtNumNF.Text))
         { MessageBox.Show("Informe o numero da NF.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
+        if (!int.TryParse(txtNumNF.Text, out var numNF))
+        { MessageBox.Show("Numero da NF invalido.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); txtNumNF.Focus(); return; }
         if (string.IsNullOrWhiteSpace(txtCdCli.Text))
         { MessageBox.Show("Informe o codigo do cliente.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
         if (_itens.Count == 0)
@@ -745,7 +777,7 @@ public partial class FrmCmNF : Form
         {
             var cab = new NotaFiscal
             {
-                NF = int.Parse(txtNumNF.Text),
+                NF = numNF,
                 SerieNF = txtSerieNF.Text,
                 DatEmiNF = DateTime.TryParse(txtDatEmiNF.Text, out var de) ? de : DateTime.Now,
                 ModNF = txtModNF.Text,
@@ -753,21 +785,21 @@ public partial class FrmCmNF : Form
                 CdCli = txtCdCli.Text.Trim(),
                 RazSocCli = lblRazSocCli.Text,
                 DatSaiNF = DateTime.TryParse(txtDatEmiNF.Text, out var ds) ? ds : DateTime.Now,
-                BaseCalICMS = decimal.TryParse(txtBaseCalICMS.Text, out var bc) ? bc : 0,
-                ValICMS = decimal.TryParse(txtValICMS.Text, out var vi) ? vi : 0,
-                ValTotPro = decimal.TryParse(txtValTotPro.Text, out var vp) ? vp : 0,
-                ValFrete = decimal.TryParse(txtValFrete.Text, out var vf) ? vf : 0,
-                ValSeguro = decimal.TryParse(txtValSeguro.Text, out var vs) ? vs : 0,
-                OutDesAce = decimal.TryParse(txtOutDesAce.Text, out var od) ? od : 0,
-                ValTotIPI = decimal.TryParse(txtValTotIPI.Text, out var tipi) ? tipi : 0,
-                ValDesc = decimal.TryParse(txtValDesc.Text, out var vdesc) ? vdesc : 0,
-                ValTotNF = decimal.TryParse(txtValTotNF.Text, out var vtn) ? vtn : 0,
+                BaseCalICMS = DataHelpers.ToDecimalOrZero(txtBaseCalICMS.Text),
+                ValICMS = DataHelpers.ToDecimalOrZero(txtValICMS.Text),
+                ValTotPro = DataHelpers.ToDecimalOrZero(txtValTotPro.Text),
+                ValFrete = DataHelpers.ToDecimalOrZero(txtValFrete.Text),
+                ValSeguro = DataHelpers.ToDecimalOrZero(txtValSeguro.Text),
+                OutDesAce = DataHelpers.ToDecimalOrZero(txtOutDesAce.Text),
+                ValTotIPI = DataHelpers.ToDecimalOrZero(txtValTotIPI.Text),
+                ValDesc = DataHelpers.ToDecimalOrZero(txtValDesc.Text),
+                ValTotNF = DataHelpers.ToDecimalOrZero(txtValTotNF.Text),
                 CdStNF = 10,
                 UserName = SessionManager.Ini.Usuario
             };
 
             foreach (var item in _itens) item.NF = cab.NF;
-            _repo.GravarNotaFiscalCompleta(cab, _itens);
+            _repo.GravarNotaFiscalCompletaViaProcedures(cab, _itens);
 
             MessageBox.Show("Nota Fiscal gravada com sucesso!", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LimparTela();

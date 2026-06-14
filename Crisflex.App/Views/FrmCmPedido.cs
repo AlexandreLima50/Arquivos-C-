@@ -8,41 +8,24 @@ public partial class FrmCmPedido : Form
 {
     private readonly PedidoRepository _repo = new();
     private readonly ClienteRepository _cliRepo = new();
-    private readonly ProdutoRepository _proRepo = new();
     private ThemeManager.ThemeType _currentTheme;
 
-    private List<PedidoItem> _itens = new();
-
-    // Toolbar
     private ToolStrip tspToolbar = null!;
     private ToolStripButton btnGravar = null!, btnLimpar = null!, btnExcluir = null!, btnSair = null!;
     private ToolStripButton btnAv1 = null!, btnAv2 = null!, btnAv3 = null!, btnAv4 = null!;
 
-    // Topo - Cabecalho
-    private TextBox txtNumPed = null!, txtDataPed = null!;
-    private TextBox txtCdCli = null!, txtNumPedCli = null!, txtCondPgto = null!;
+    private TextBox txtNumPed = null!, txtDataPed = null!, txtCdCli = null!, txtNumPedCli = null!;
+    private TextBox txtNumPecaCli = null!, txtDscPro = null!, txtCdStPed = null!, txtDscStPed = null!;
+    private TextBox txtDataEnt = null!, txtQtdPed = null!, txtQtdProc = null!, txtQtdEnt = null!, txtQtdSaldo = null!;
+    private TextBox txtUserName = null!, txtDataHora = null!, txtBusca = null!;
+    private ComboBox cbCdPro = null!;
     private Label lblRazSocCli = null!;
-
-    // Meio - Itens
-    private GroupBox grpItens = null!;
-    private TextBox txtCdPro = null!, txtDscPro = null!, txtQtdItem = null!, txtPrecoUnit = null!, txtDataEntItem = null!;
-    private Button btnAdicionarItem = null!, btnRemoverItem = null!;
-    private DataGridView grdItens = null!;
-
-    // Rodape - Totais
-    private TextBox txtValorTotal = null!, txtQtdTotal = null!, txtUserName = null!;
-
-    // Grid inferior
-    private GroupBox fraGrid = null!;
-    private TextBox txtBusca = null!;
-    private Button btnBusca = null!;
+    private GroupBox fraPedido = null!, fraGrid = null!;
     private DataGridView grdPedidos = null!;
-
-    // Status
+    private Button btnBusca = null!;
     private StatusStrip stbBar = null!;
     private ToolStripStatusLabel stbLabel = null!;
 
-    // ═══════════════════════════════════════════════════
     public FrmCmPedido()
     {
         _currentTheme = ThemeManager.LoadTheme();
@@ -55,20 +38,21 @@ public partial class FrmCmPedido : Form
         MinimizeBox = true;
         ShowInTaskbar = false;
         KeyPreview = true;
-        ClientSize = new Size(1100, 760);
+        ClientSize = new Size(900, 610);
         Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
         KeyPress += (_, e) =>
         {
             if (e.KeyChar == 13)
-            { e.Handled = true; SelectNextControl(ActiveControl, true, true, true, true); }
+            {
+                e.Handled = true;
+                SelectNextControl(ActiveControl, true, true, true, true);
+            }
         };
         ResumeLayout(false);
         PerformLayout();
 
         BuildToolbar();
-        BuildCabecalho();
-        BuildItens();
-        BuildTotais();
+        BuildPedido();
         BuildGrid();
         BuildStatusBar();
         ApplyThemeNow();
@@ -76,14 +60,11 @@ public partial class FrmCmPedido : Form
         Shown += (_, _) =>
         {
             ApplyThemeNow();
-            txtNumPed.Focus();
             CarregarGrid();
+            txtNumPed.Focus();
         };
     }
 
-    // OnHandleCreated removido — maximização migrada para Shown
-
-    // ══ TEMA ══
     private void ApplyThemeNow()
     {
         _currentTheme = ThemeManager.LoadTheme();
@@ -100,7 +81,6 @@ public partial class FrmCmPedido : Form
     {
         foreach (Control ctrl in pai.Controls)
         {
-            // PULA ToolStrip para nao quebrar botoes da janela
             if (ctrl is ToolStrip or StatusStrip)
             {
                 ctrl.BackColor = th.BackColor;
@@ -131,11 +111,13 @@ public partial class FrmCmPedido : Form
                     gb.ForeColor = th.ForeColor;
                     break;
                 case Panel pn:
-                    pn.BackColor = th.BackColor;
+                    pn.BackColor = pn.Tag as string == "GridBorder" && th == ThemeManager.Dark
+                        ? th.MenuBorderColor
+                        : th.BackColor;
                     pn.ForeColor = th.ForeColor;
                     break;
                 case DataGridView dg:
-                    dg.BorderStyle = BorderStyle.FixedSingle;
+                    dg.BorderStyle = th == ThemeManager.Dark ? BorderStyle.None : BorderStyle.FixedSingle;
                     dg.BackgroundColor = th.DataGridBackColor;
                     dg.GridColor = th.DataGridGridColor;
                     dg.DefaultCellStyle.BackColor = th.DataGridBackColor;
@@ -151,16 +133,12 @@ public partial class FrmCmPedido : Form
                     dg.EnableHeadersVisualStyles = false;
                     break;
                 case Label lb:
-                    // Labels herdam cor do fundo
                     lb.BackColor = th.BackColor;
                     lb.ForeColor = th.ForeColor;
                     break;
                 default:
-                    if (ctrl is not MdiClient)
-                    {
-                        ctrl.BackColor = th.BackColor;
-                        ctrl.ForeColor = th.ForeColor;
-                    }
+                    ctrl.BackColor = th.BackColor;
+                    ctrl.ForeColor = th.ForeColor;
                     break;
             }
 
@@ -169,7 +147,6 @@ public partial class FrmCmPedido : Form
         }
     }
 
-    // ══ TOOLBAR ══
     private void BuildToolbar()
     {
         tspToolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Location = new Point(0, 0) };
@@ -184,6 +161,7 @@ public partial class FrmCmPedido : Form
         tspToolbar.Items.AddRange([btnGravar, btnLimpar, btnExcluir, btnSair, btnAv1, btnAv2, btnAv3, btnAv4]);
         Controls.Add(tspToolbar);
     }
+
     private static ToolStripButton Btn(string t, Action a)
     {
         var b = new ToolStripButton(t) { DisplayStyle = ToolStripItemDisplayStyle.Text };
@@ -191,14 +169,13 @@ public partial class FrmCmPedido : Form
         return b;
     }
 
-    // ══ HELPERS ══
-    private static TextBox MkTxt(int x, int y, int w, int max, string tag)
+    private static TextBox MkTxt(int x, int y, int w, int max, string tag = "")
     {
         var t = new TextBox
         {
             Location = new Point(x, y),
             Width = w,
-            Height = 24,
+            Height = 22,
             MaxLength = max,
             Tag = tag,
             BorderStyle = BorderStyle.FixedSingle
@@ -207,525 +184,407 @@ public partial class FrmCmPedido : Form
         return t;
     }
 
-    private static Label MkLbl(int x, int y, int w, string txt, bool bold = false)
+    private static Label MkLbl(int x, int y, int w, string txt)
     {
         return new Label
         {
             Location = new Point(x, y),
             Width = w,
-            Height = 24,
+            Height = 22,
             Text = txt,
-            TextAlign = ContentAlignment.MiddleRight,
-            Font = new Font("Tahoma", bold ? 9f : 8.25f, bold ? FontStyle.Bold : FontStyle.Regular)
+            TextAlign = ContentAlignment.MiddleRight
         };
     }
 
-    // ═══════════════════════════════════════════════════
-    // BLOCO 1: CABECALHO
-    // ═══════════════════════════════════════════════════
-    private void BuildCabecalho()
+    private void BuildPedido()
     {
-        int top = 32;
-
-        // Linha 0: Pedido + Data
-        Controls.Add(MkLbl(4, top, 70, "Pedido :"));
-        txtNumPed = MkTxt(76, top, 90, 10, "S");
-        txtNumPed.Leave += (_, _) =>
+        fraPedido = new GroupBox
         {
-            if (int.TryParse(txtNumPed.Text, out var num))
-            {
-                try
-                {
-                    var p = _repo.BuscarPorNumero(num);
-                    if (p != null) PreencherPedido(p);
-                    else NovoPedido();
-                }
-                catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
-            }
+            Text = "Pedido",
+            Location = new Point(4, 30),
+            Size = new Size(884, 260),
+            FlatStyle = FlatStyle.Flat
         };
-        Controls.Add(txtNumPed);
 
-        Controls.Add(MkLbl(200, top, 50, "Data :"));
-        txtDataPed = MkTxt(252, top, 140, 10, "N");
-        txtDataPed.Leave += (_, _) =>
-        {
-            if (!string.IsNullOrWhiteSpace(txtDataPed.Text) && !DateTime.TryParse(txtDataPed.Text, out _))
-                txtDataPed.BackColor = Color.Red;
-        };
-        Controls.Add(txtDataPed);
+        int y = 24;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Pedido :"));
+        txtNumPed = MkTxt(92, y, 90, 10, "S");
+        txtNumPed.Leave += (_, _) => BuscarPedido();
+        fraPedido.Controls.Add(txtNumPed);
 
-        // Linha 1: Cliente + Razao Social
-        top += 34;
-        Controls.Add(MkLbl(4, top, 70, "Cliente :"));
-        txtCdCli = MkTxt(76, top, 90, 5, "S");
-        txtCdCli.Leave += (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(txtCdCli.Text)) { lblRazSocCli.Text = ""; return; }
-            try
-            {
-                var c = _cliRepo.BuscarPorCodigo(txtCdCli.Text.Trim());
-                if (c != null)
-                {
-                    lblRazSocCli.Text = c.RazSocCli ?? "";
-                    txtCdCli.BackColor = SystemColors.Window;
-                    txtCdCli.ForeColor = SystemColors.WindowText;
-                }
-                else
-                {
-                    lblRazSocCli.Text = "CLIENTE NAO ENCONTRADO!";
-                    txtCdCli.BackColor = Color.Red;
-                    txtCdCli.ForeColor = Color.White;
-                }
-            }
-            catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
-        };
-        Controls.Add(txtCdCli);
+        fraPedido.Controls.Add(MkLbl(210, y, 80, "Data :"));
+        txtDataPed = MkTxt(294, y, 105, 10, "S");
+        txtDataPed.Leave += (_, _) => ValidarData(txtDataPed);
+        fraPedido.Controls.Add(txtDataPed);
 
+        fraPedido.Controls.Add(MkLbl(430, y, 80, "Status :"));
+        txtCdStPed = MkTxt(514, y, 50, 4, "S");
+        txtCdStPed.Text = "10";
+        fraPedido.Controls.Add(txtCdStPed);
+        txtDscStPed = MkTxt(570, y, 170, 30);
+        txtDscStPed.ReadOnly = true;
+        txtDscStPed.Text = "ABERTO";
+        fraPedido.Controls.Add(txtDscStPed);
+
+        y += 34;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Cliente :"));
+        txtCdCli = MkTxt(92, y, 90, 5, "S");
+        txtCdCli.Leave += (_, _) => BuscarCliente();
+        fraPedido.Controls.Add(txtCdCli);
         lblRazSocCli = new Label
         {
-            Location = new Point(200, top),
-            Width = 500,
-            Height = 24,
-            Text = "",
+            Location = new Point(192, y),
+            Width = 520,
+            Height = 22,
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Tahoma", 9f, FontStyle.Bold)
-        };
-        Controls.Add(lblRazSocCli);
-
-        // Linha 2: Pedido Cliente + Condicao Pgto
-        top += 34;
-        Controls.Add(MkLbl(4, top, 100, "Ped. Cliente :"));
-        txtNumPedCli = MkTxt(106, top, 180, 20, "S");
-        Controls.Add(txtNumPedCli);
-
-        Controls.Add(MkLbl(320, top, 95, "Cond. Pgto :"));
-        txtCondPgto = MkTxt(417, top, 280, 30, "S");
-        Controls.Add(txtCondPgto);
-    }
-
-    // ═══════════════════════════════════════════════════
-    // BLOCO 2: ITENS
-    // ═══════════════════════════════════════════════════
-    private void BuildItens()
-    {
-        grpItens = new GroupBox
-        {
-            Text = "Itens do Pedido",
-            Location = new Point(4, 140),
-            Size = new Size(1080, 310),
-            FlatStyle = FlatStyle.Flat,
             Font = new Font("Tahoma", 8.25f, FontStyle.Bold)
         };
+        fraPedido.Controls.Add(lblRazSocCli);
 
-        // Linha de inputs
-        int y = 24;
-        grpItens.Controls.Add(MkLbl(8, y, 60, "Produto :", false));
-        txtCdPro = MkTxt(70, y, 90, 20, "");
-        txtCdPro.Leave += (_, _) =>
+        y += 34;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Ped. Cliente :"));
+        txtNumPedCli = MkTxt(92, y, 180, 20, "S");
+        fraPedido.Controls.Add(txtNumPedCli);
+
+        fraPedido.Controls.Add(MkLbl(300, y, 90, "Peca Cliente :"));
+        txtNumPecaCli = MkTxt(394, y, 180, 40, "S");
+        fraPedido.Controls.Add(txtNumPecaCli);
+
+        y += 34;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Produto :"));
+        cbCdPro = new ComboBox
         {
-            if (string.IsNullOrWhiteSpace(txtCdPro.Text)) { txtDscPro.Text = ""; return; }
-            try
-            {
-                var pr = _proRepo.BuscarPorCodigo(txtCdPro.Text.Trim());
-                if (pr != null)
-                {
-                    txtDscPro.Text = pr.DscPro ?? "";
-                    txtPrecoUnit.Text = (pr.PreVenPro ?? 0).ToString("N2");
-                    txtCdPro.BackColor = SystemColors.Window;
-                    txtCdPro.ForeColor = SystemColors.WindowText;
-                }
-                else
-                {
-                    txtDscPro.Text = "PRODUTO NAO ENCONTRADO!";
-                    txtCdPro.BackColor = Color.Red;
-                    txtCdPro.ForeColor = Color.White;
-                }
-            }
-            catch { }
-        };
-        grpItens.Controls.Add(txtCdPro);
-
-        txtDscPro = MkTxt(166, y, 300, 100, "");
-        txtDscPro.ReadOnly = true;
-        grpItens.Controls.Add(txtDscPro);
-
-        grpItens.Controls.Add(MkLbl(472, y, 45, "Qtde :", false));
-        txtQtdItem = MkTxt(519, y, 65, 10, "");
-        txtQtdItem.KeyPress += (_, e) => e.KeyChar = DataHelpers.FiltrarTeclaNumerica(e.KeyChar, "D");
-        grpItens.Controls.Add(txtQtdItem);
-
-        grpItens.Controls.Add(MkLbl(590, y, 70, "Preco Un :", false));
-        txtPrecoUnit = MkTxt(662, y, 80, 12, "");
-        txtPrecoUnit.KeyPress += (_, e) => e.KeyChar = DataHelpers.FiltrarTeclaNumerica(e.KeyChar, "F");
-        grpItens.Controls.Add(txtPrecoUnit);
-
-        grpItens.Controls.Add(MkLbl(748, y, 60, "Entrega :", false));
-        txtDataEntItem = MkTxt(810, y, 85, 10, "");
-        grpItens.Controls.Add(txtDataEntItem);
-
-        btnAdicionarItem = new Button
-        {
-            Text = "+ Adicionar",
-            Location = new Point(904, y - 1),
-            Width = 85,
-            Height = 26,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Tahoma", 8f, FontStyle.Bold)
-        };
-        btnAdicionarItem.Click += (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(txtCdPro.Text))
-            { MessageBox.Show("Informe o codigo do produto.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
-            if (!decimal.TryParse(txtQtdItem.Text, out var q) || q <= 0)
-            { MessageBox.Show("Informe uma quantidade valida.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
-            if (!decimal.TryParse(txtPrecoUnit.Text, out var pr)) pr = 0;
-
-            var it = new PedidoItem
-            {
-                NumPed = int.TryParse(txtNumPed.Text, out var np) ? np : 0,
-                SeqItem = _itens.Count + 1,
-                CdPro = txtCdPro.Text.Trim(),
-                DscPro = txtDscPro.Text,
-                QtdPed = q,
-                PrecoUnit = pr,
-                TotalItem = q * pr,
-                DataEnt = DateTime.TryParse(txtDataEntItem.Text, out var de) ? de : null
-            };
-            _itens.Add(it);
-            AtualizarGridItens();
-            CalcularTotais();
-
-            txtCdPro.Text = ""; txtDscPro.Text = ""; txtQtdItem.Text = "";
-            txtPrecoUnit.Text = ""; txtDataEntItem.Text = "";
-            txtCdPro.Focus();
-        };
-        grpItens.Controls.Add(btnAdicionarItem);
-
-        btnRemoverItem = new Button
-        {
-            Text = "- Remover",
-            Location = new Point(993, y - 1),
-            Width = 78,
-            Height = 26,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Tahoma", 8f, FontStyle.Bold)
-        };
-        btnRemoverItem.Click += (_, _) =>
-        {
-            if (grdItens.SelectedRows.Count == 0) return;
-            int i = grdItens.SelectedRows[0].Index;
-            if (i >= 0 && i < _itens.Count)
-            {
-                _itens.RemoveAt(i);
-                for (int j = 0; j < _itens.Count; j++) _itens[j].SeqItem = j + 1;
-                AtualizarGridItens();
-                CalcularTotais();
-            }
-        };
-        grpItens.Controls.Add(btnRemoverItem);
-
-        // DataGridView de itens
-        grdItens = new DataGridView
-        {
-            Location = new Point(8, 56),
-            Size = new Size(1062, 244),
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            RowHeadersVisible = false,
-            Font = new Font("Tahoma", 8.25f, FontStyle.Regular),
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = false
-        };
-        grdItens.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "SeqItem", HeaderText = "#", Width = 30, DataPropertyName = "SeqItem" },
-            new DataGridViewTextBoxColumn { Name = "CdPro", HeaderText = "Produto", Width = 75, DataPropertyName = "CdPro" },
-            new DataGridViewTextBoxColumn { Name = "DscPro", HeaderText = "Descricao", Width = 380, DataPropertyName = "DscPro" },
-            new DataGridViewTextBoxColumn { Name = "QtdPed", HeaderText = "Qtde", Width = 70, DataPropertyName = "QtdPed", DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } },
-            new DataGridViewTextBoxColumn { Name = "PrecoUnit", HeaderText = "Preco Un.", Width = 85, DataPropertyName = "PrecoUnit", DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } },
-            new DataGridViewTextBoxColumn { Name = "TotalItem", HeaderText = "Total", Width = 100, DataPropertyName = "TotalItem", DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } },
-            new DataGridViewTextBoxColumn { Name = "DataEnt", HeaderText = "Entrega", Width = 85, DataPropertyName = "DataEnt" }
-        );
-        grpItens.Controls.Add(grdItens);
-
-        Controls.Add(grpItens);
-    }
-
-    // ═══════════════════════════════════════════════════
-    // BLOCO 3: TOTAIS
-    // ═══════════════════════════════════════════════════
-    private void BuildTotais()
-    {
-        int y = 458;
-        Controls.Add(MkLbl(4, y, 90, "Valor Total :", true));
-        txtValorTotal = new TextBox
-        {
-            Location = new Point(98, y),
+            Location = new Point(92, y),
             Width = 140,
-            Height = 26,
-            ReadOnly = true,
-            BorderStyle = BorderStyle.FixedSingle,
-            Font = new Font("Tahoma", 11f, FontStyle.Bold)
+            Height = 22,
+            DropDownStyle = ComboBoxStyle.DropDown,
+            FlatStyle = FlatStyle.Flat
         };
-        Controls.Add(txtValorTotal);
+        cbCdPro.Leave += (_, _) => BuscarProduto();
+        fraPedido.Controls.Add(cbCdPro);
 
-        Controls.Add(MkLbl(260, y, 85, "Qtd Total :", true));
-        txtQtdTotal = new TextBox
-        {
-            Location = new Point(350, y),
-            Width = 120,
-            Height = 26,
-            ReadOnly = true,
-            BorderStyle = BorderStyle.FixedSingle,
-            Font = new Font("Tahoma", 11f, FontStyle.Bold)
-        };
-        Controls.Add(txtQtdTotal);
+        txtDscPro = MkTxt(238, y, 460, 100);
+        txtDscPro.ReadOnly = true;
+        fraPedido.Controls.Add(txtDscPro);
 
-        Controls.Add(MkLbl(500, y, 95, "Responsavel :", false));
-        txtUserName = new TextBox
-        {
-            Location = new Point(600, y),
-            Width = 220,
-            Height = 24,
-            ReadOnly = true,
-            BorderStyle = BorderStyle.FixedSingle
-        };
-        Controls.Add(txtUserName);
+        y += 34;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Entrega :"));
+        txtDataEnt = MkTxt(92, y, 105, 10, "S");
+        txtDataEnt.Leave += (_, _) => ValidarData(txtDataEnt);
+        fraPedido.Controls.Add(txtDataEnt);
+
+        fraPedido.Controls.Add(MkLbl(230, y, 80, "Qtd Pedido :"));
+        txtQtdPed = MkTxt(314, y, 100, 15, "N");
+        txtQtdPed.KeyPress += (_, e) => e.KeyChar = DataHelpers.FiltrarTeclaNumerica(e.KeyChar, "D");
+        txtQtdPed.Leave += (_, _) => AtualizarSaldoPelaQuantidade();
+        fraPedido.Controls.Add(txtQtdPed);
+
+        fraPedido.Controls.Add(MkLbl(448, y, 80, "Qtd Entr. :"));
+        txtQtdEnt = MkTxt(532, y, 100, 15, "N");
+        txtQtdEnt.KeyPress += (_, e) => e.KeyChar = DataHelpers.FiltrarTeclaNumerica(e.KeyChar, "D");
+        fraPedido.Controls.Add(txtQtdEnt);
+
+        y += 34;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Estoque :"));
+        txtQtdProc = MkTxt(92, y, 100, 15, "N");
+        txtQtdProc.KeyPress += (_, e) => e.KeyChar = DataHelpers.FiltrarTeclaNumerica(e.KeyChar, "D");
+        fraPedido.Controls.Add(txtQtdProc);
+
+        fraPedido.Controls.Add(MkLbl(230, y, 80, "Qtd Saldo :"));
+        txtQtdSaldo = MkTxt(314, y, 100, 15, "N");
+        txtQtdSaldo.KeyPress += (_, e) => e.KeyChar = DataHelpers.FiltrarTeclaNumerica(e.KeyChar, "D");
+        fraPedido.Controls.Add(txtQtdSaldo);
+
+        y += 34;
+        fraPedido.Controls.Add(MkLbl(8, y, 80, "Usuario :"));
+        txtUserName = MkTxt(92, y, 150, 20);
+        txtUserName.ReadOnly = true;
+        fraPedido.Controls.Add(txtUserName);
+
+        fraPedido.Controls.Add(MkLbl(270, y, 80, "Alterado :"));
+        txtDataHora = MkTxt(354, y, 145, 20);
+        txtDataHora.ReadOnly = true;
+        fraPedido.Controls.Add(txtDataHora);
+
+        Controls.Add(fraPedido);
     }
 
-    // ═══════════════════════════════════════════════════
-    // BLOCO 4: GRID PEDIDOS + BUSCA
-    // ═══════════════════════════════════════════════════
     private void BuildGrid()
     {
         fraGrid = new GroupBox
         {
             Text = "",
-            Location = new Point(4, 490),
-            Size = new Size(1080, 195),
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Tahoma", 8.25f, FontStyle.Bold)
+            Location = new Point(4, 296),
+            Size = new Size(884, 260),
+            FlatStyle = FlatStyle.Flat
         };
 
-        var lblBusca = new Label
-        {
-            Text = "Busca :",
-            Location = new Point(8, 18),
-            Size = new Size(50, 21),
-            Font = new Font("Tahoma", 8.25f, FontStyle.Regular)
-        };
-        fraGrid.Controls.Add(lblBusca);
-
-        txtBusca = new TextBox
-        {
-            Location = new Point(60, 16),
-            Width = 380,
-            Height = 24,
-            MaxLength = 100,
-            BorderStyle = BorderStyle.FixedSingle
-        };
+        fraGrid.Controls.Add(new Label { Text = "Busca :", Location = new Point(8, 18), Size = new Size(50, 22) });
+        txtBusca = MkTxt(60, 16, 320, 100);
         txtBusca.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) CarregarGrid(); };
         fraGrid.Controls.Add(txtBusca);
 
         btnBusca = new Button
         {
             Text = "Buscar",
-            Location = new Point(450, 14),
-            Width = 65,
-            Height = 26,
+            Location = new Point(390, 14),
+            Size = new Size(65, 25),
             FlatStyle = FlatStyle.Flat
         };
         btnBusca.Click += (_, _) => CarregarGrid();
         fraGrid.Controls.Add(btnBusca);
 
+        var gridBorder = new Panel
+        {
+            Tag = "GridBorder",
+            Location = new Point(8, 46),
+            Size = new Size(866, 204),
+            Padding = new Padding(1)
+        };
+
         grdPedidos = new DataGridView
         {
-            Location = new Point(8, 46),
-            Size = new Size(1062, 138),
+            Dock = DockStyle.Fill,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
             ReadOnly = true,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             RowHeadersVisible = false,
             Font = new Font("Tahoma", 8.25f, FontStyle.Regular),
-            BorderStyle = BorderStyle.FixedSingle,
+            BorderStyle = BorderStyle.None,
             AutoGenerateColumns = false
         };
         grdPedidos.Columns.AddRange(
             new DataGridViewTextBoxColumn { Name = "NumPed", HeaderText = "Pedido", Width = 65, DataPropertyName = "NumPed" },
-            new DataGridViewTextBoxColumn { Name = "DataPed", HeaderText = "Data", Width = 140, DataPropertyName = "DataPed", DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" } },
-            new DataGridViewTextBoxColumn { Name = "CdCli", HeaderText = "Cliente", Width = 70, DataPropertyName = "CdCli" },
-            new DataGridViewTextBoxColumn { Name = "RazSocCli", HeaderText = "Razao Social", Width = 350, DataPropertyName = "RazSocCli" },
-            new DataGridViewTextBoxColumn { Name = "ValorTotal", HeaderText = "Valor Total", Width = 110, DataPropertyName = "ValorTotal", DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } }
+            new DataGridViewTextBoxColumn { Name = "DataPed", HeaderText = "Data", Width = 85, DataPropertyName = "DataPed", DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" } },
+            new DataGridViewTextBoxColumn { Name = "CdCli", HeaderText = "Cliente", Width = 60, DataPropertyName = "CdCli" },
+            new DataGridViewTextBoxColumn { Name = "RazSocCli", HeaderText = "Razao Social", Width = 220, DataPropertyName = "RazSocCli" },
+            new DataGridViewTextBoxColumn { Name = "CdPro", HeaderText = "Produto", Width = 90, DataPropertyName = "CdPro" },
+            new DataGridViewTextBoxColumn { Name = "DscPro", HeaderText = "Descricao", Width = 190, DataPropertyName = "DscPro" },
+            new DataGridViewTextBoxColumn { Name = "QtdPed", HeaderText = "Qtd Ped.", Width = 75, DataPropertyName = "QtdPed", DefaultCellStyle = new DataGridViewCellStyle { Format = "N0", Alignment = DataGridViewContentAlignment.MiddleRight } },
+            new DataGridViewTextBoxColumn { Name = "QtdSaldo", HeaderText = "Saldo", Width = 75, DataPropertyName = "QtdSaldo", DefaultCellStyle = new DataGridViewCellStyle { Format = "N0", Alignment = DataGridViewContentAlignment.MiddleRight } }
         );
         grdPedidos.CellDoubleClick += (_, e) => CarregarPedidoDoGrid(e.RowIndex);
-        fraGrid.Controls.Add(grdPedidos);
-
+        gridBorder.Controls.Add(grdPedidos);
+        fraGrid.Controls.Add(gridBorder);
         Controls.Add(fraGrid);
     }
 
-    // ═══════════════════════════════════════════════════
     private void BuildStatusBar()
     {
-        stbBar = new StatusStrip { SizingGrip = false, Location = new Point(0, 688) };
+        stbBar = new StatusStrip { SizingGrip = false };
         stbLabel = new ToolStripStatusLabel { Spring = true, Text = "Pronto", TextAlign = ContentAlignment.MiddleLeft };
         stbBar.Items.Add(stbLabel);
         Controls.Add(stbBar);
     }
 
-    // ═══════════════════════════════════════════════════
-    // GRID PEDIDOS: DUPLO CLIQUE
-    // ═══════════════════════════════════════════════════
-    private void CarregarPedidoDoGrid(int rowIndex)
+    private void BuscarPedido()
     {
+        if (string.IsNullOrWhiteSpace(txtNumPed.Text)) return;
+        if (!int.TryParse(txtNumPed.Text, out var numPed))
+        {
+            MarcarInvalido(txtNumPed);
+            return;
+        }
+
         try
         {
-            if (rowIndex < 0 || grdPedidos.Rows.Count == 0) return;
-            var row = grdPedidos.Rows[rowIndex];
-            if (row?.Cells["NumPed"]?.Value == null) return;
-            if (!int.TryParse(row.Cells["NumPed"].Value?.ToString(), out var numPed)) return;
-
-            var ped = _repo.BuscarPorNumero(numPed);
-            if (ped != null) PreencherPedido(ped);
+            var p = _repo.BuscarPorNumero(numPed);
+            if (p is not null)
+                PreencherPedido(p);
+            else
+                NovoPedido(numPed);
         }
         catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
     }
 
-    // ═══════════════════════════════════════════════════
-    // CRUD
-    // ═══════════════════════════════════════════════════
-    private void CarregarGrid()
+    private void BuscarCliente()
     {
+        if (string.IsNullOrWhiteSpace(txtCdCli.Text))
+        {
+            lblRazSocCli.Text = "";
+            return;
+        }
+
         try
         {
-            List<Pedido> lista;
-            if (string.IsNullOrWhiteSpace(txtBusca.Text))
-                lista = _repo.ListarTodos();
-            else
-                lista = _repo.Buscar(txtBusca.Text.Trim());
+            var c = _cliRepo.BuscarPorCodigo(txtCdCli.Text.Trim());
+            if (c is null)
+            {
+                lblRazSocCli.Text = "CLIENTE NAO ENCONTRADO";
+                MarcarInvalido(txtCdCli);
+                return;
+            }
 
-            grdPedidos.DataSource = null;
-            grdPedidos.DataSource = lista;
-            stbLabel.Text = $"{(lista?.Count ?? 0)} registro(s).";
+            RestaurarCampo(txtCdCli);
+            lblRazSocCli.Text = c.RazSocCli ?? "";
+            CarregarProdutosCliente(txtCdCli.Text.Trim());
+
+            if (txtCdCli.Text.Trim() == "71" && !string.IsNullOrWhiteSpace(c.TxNumPedCli))
+                txtNumPedCli.Text = c.TxNumPedCli;
         }
-        catch (Exception ex) { stbLabel.Text = "Erro ao buscar: " + ex.Message; }
+        catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
     }
 
-    private void NovoPedido()
+    private void CarregarProdutosCliente(string cdCli)
+    {
+        cbCdPro.Items.Clear();
+        foreach (var cdPro in _repo.ListarProdutosDoCliente(cdCli))
+            cbCdPro.Items.Add(cdPro);
+    }
+
+    private void BuscarProduto()
+    {
+        if (string.IsNullOrWhiteSpace(cbCdPro.Text)) return;
+
+        try
+        {
+            var p = _repo.BuscarProdutoDoPedido(cbCdPro.Text.Trim(), txtCdCli.Text.Trim());
+            if (p is null)
+            {
+                txtDscPro.Text = "PRODUTO NAO ENCONTRADO";
+                cbCdPro.BackColor = Color.Red;
+                cbCdPro.ForeColor = Color.White;
+                return;
+            }
+
+            cbCdPro.BackColor = ThemeManager.GetTheme(_currentTheme).ComboBoxBackColor;
+            cbCdPro.ForeColor = ThemeManager.GetTheme(_currentTheme).ComboBoxForeColor;
+            txtDscPro.Text = p.DscPro ?? "";
+            txtNumPecaCli.Text = p.NumPecaPro ?? "";
+            if (txtCdCli.Text.Trim() == "188")
+                txtNumPedCli.Text = p.xPed ?? txtNumPedCli.Text;
+
+            var estoque = _repo.BuscarEstoqueProduto(cbCdPro.Text.Trim());
+            txtQtdProc.Text = estoque?.ToString("N0") ?? "";
+
+            if (string.IsNullOrWhiteSpace(p.NumPecaPro))
+                stbLabel.Text = "Numero da peca do cliente em branco no cadastro de produtos.";
+        }
+        catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
+    }
+
+    private void NovoPedido(int? numeroInformado = null)
     {
         try
         {
-            var prox = _repo.ObterProximoNumero();
-            txtNumPed.Text = prox.ToString();
-            txtDataPed.Text = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
-            txtCdCli.Text = "";
-            lblRazSocCli.Text = "";
-            txtNumPedCli.Text = "";
-            txtCondPgto.Text = "";
-            _itens.Clear();
-            AtualizarGridItens();
-            CalcularTotais();
+            var numero = numeroInformado ?? _repo.ObterProximoNumero();
+            LimparCampos(false);
+            txtNumPed.Text = numero.ToString();
+            txtDataPed.Text = DateTime.Now.ToString("dd/MM/yyyy");
+            txtCdStPed.Text = "10";
+            txtDscStPed.Text = "ABERTO";
             txtUserName.Text = SessionManager.Ini.Usuario;
             txtCdCli.Focus();
         }
         catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
     }
 
-    private void PreencherPedido(Pedido ped)
+    private void PreencherPedido(Pedido p)
+    {
+        txtNumPed.Text = p.NumPed.ToString();
+        txtDataPed.Text = p.DataPed?.ToString("dd/MM/yyyy") ?? "";
+        txtCdCli.Text = p.CdCli ?? "";
+        lblRazSocCli.Text = p.RazSocCli ?? "";
+        txtNumPedCli.Text = p.NumPedCli ?? "";
+        txtNumPecaCli.Text = p.NumPecaCli ?? "";
+        cbCdPro.Text = p.CdPro ?? "";
+        txtDscPro.Text = p.DscPro ?? "";
+        txtCdStPed.Text = (p.CdStPed ?? 10).ToString();
+        txtDscStPed.Text = (p.CdStPed ?? 10) == 10 ? "ABERTO" : "";
+        txtDataEnt.Text = p.DataEnt?.ToString("dd/MM/yyyy") ?? "";
+        txtQtdPed.Text = p.QtdPed?.ToString("N0") ?? "";
+        txtQtdEnt.Text = p.QtdEnt?.ToString("N0") ?? "";
+        txtQtdProc.Text = p.QtdProc?.ToString("N0") ?? "";
+        txtQtdSaldo.Text = p.QtdSaldo?.ToString("N0") ?? "";
+        txtUserName.Text = p.UserName ?? "";
+        txtDataHora.Text = p.DataHora?.ToString("dd/MM/yyyy HH:mm") ?? "";
+
+        if (!string.IsNullOrWhiteSpace(txtCdCli.Text))
+            CarregarProdutosCliente(txtCdCli.Text.Trim());
+
+        stbLabel.Text = $"Pedido {p.NumPed} carregado.";
+    }
+
+    private void CarregarPedidoDoGrid(int rowIndex)
+    {
+        if (rowIndex < 0 || grdPedidos.Rows.Count == 0) return;
+        if (!int.TryParse(grdPedidos.Rows[rowIndex].Cells["NumPed"].Value?.ToString(), out var numPed)) return;
+        var p = _repo.BuscarPorNumero(numPed);
+        if (p is not null) PreencherPedido(p);
+    }
+
+    private void CarregarGrid()
     {
         try
         {
-            txtNumPed.Text = ped.NumPed.ToString();
-            txtDataPed.Text = ped.DataPed?.ToString("dd/MM/yyyy HH:mm") ?? "";
-            txtCdCli.Text = ped.CdCli ?? "";
-            lblRazSocCli.Text = ped.RazSocCli ?? "";
-            txtNumPedCli.Text = ped.NumPedCli ?? "";
-            txtCondPgto.Text = ped.CondPgto ?? "";
-            txtUserName.Text = ped.UserName ?? "";
+            var lista = string.IsNullOrWhiteSpace(txtBusca.Text)
+                ? _repo.ListarTodos()
+                : _repo.Buscar(txtBusca.Text.Trim());
 
-            // CARREGA ITENS DO BANCO - BLOCO BLINDADO
-            try
-            {
-                _itens = _repo.ListarItens(ped.NumPed) ?? new List<PedidoItem>();
-            }
-            catch
-            {
-                _itens = new List<PedidoItem>();
-                stbLabel.Text = "Aviso: nao foi possivel carregar os itens.";
-            }
-
-            AtualizarGridItens();
-            CalcularTotais();
-
-            txtCdCli.BackColor = SystemColors.Window;
-            txtCdCli.ForeColor = SystemColors.WindowText;
-            stbLabel.Text = _itens.Count > 0
-                ? $"Pedido {ped.NumPed} carregado com {_itens.Count} item(ns)."
-                : $"Pedido {ped.NumPed} carregado (sem itens).";
+            grdPedidos.DataSource = null;
+            grdPedidos.DataSource = lista;
+            stbLabel.Text = $"{lista.Count} registro(s).";
         }
-        catch (Exception ex) { stbLabel.Text = "Erro ao preencher: " + ex.Message; }
-    }
-
-    private void AtualizarGridItens()
-    {
-        grdItens.DataSource = null;
-        grdItens.DataSource = _itens.Select(i => new
-        {
-            i.SeqItem,
-            i.CdPro,
-            DscPro = i.DscPro ?? "",
-            i.QtdPed,
-            i.PrecoUnit,
-            i.TotalItem,
-            DataEnt = i.DataEnt?.ToString("dd/MM/yyyy") ?? ""
-        }).ToList();
-
-        SetCol("SeqItem", 30); SetCol("CdPro", 75); SetCol("DscPro", 380);
-        SetCol("QtdPed", 70); SetCol("PrecoUnit", 85); SetCol("TotalItem", 100);
-        SetCol("DataEnt", 85);
-    }
-
-    private void SetCol(string n, int w) { if (grdItens.Columns[n] is DataGridViewColumn c) c.Width = w; }
-
-    private void CalcularTotais()
-    {
-        var total = _itens.Sum(i => i.TotalItem);
-        var qtd = _itens.Sum(i => i.QtdPed);
-        txtValorTotal.Text = total.ToString("N2");
-        txtQtdTotal.Text = qtd.ToString("N0");
+        catch (Exception ex) { stbLabel.Text = "Erro ao buscar: " + ex.Message; }
     }
 
     private void Gravar()
     {
-        if (string.IsNullOrWhiteSpace(txtNumPed.Text))
-        { MessageBox.Show("Informe o numero do pedido.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
+        if (!int.TryParse(txtNumPed.Text, out var numPed))
+        {
+            MessageBox.Show("Informe o numero do pedido.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            txtNumPed.Focus();
+            return;
+        }
         if (string.IsNullOrWhiteSpace(txtCdCli.Text))
-        { MessageBox.Show("Informe o codigo do cliente.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
-        if (_itens.Count == 0)
-        { MessageBox.Show("Adicione pelo menos um item ao pedido.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation); return; }
+        {
+            MessageBox.Show("Informe o cliente.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            txtCdCli.Focus();
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(txtNumPecaCli.Text))
+        {
+            MessageBox.Show("Numero da peca do cliente em branco, atualize no cadastro de produtos.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            txtNumPecaCli.Focus();
+            return;
+        }
+        if (!DateTime.TryParse(txtDataEnt.Text, out var dataEnt))
+        {
+            MessageBox.Show("Data de entrega invalida.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            txtDataEnt.Focus();
+            return;
+        }
+        if (!DataHelpers.TryParseDouble(txtQtdPed.Text, out var qtdPed))
+        {
+            MessageBox.Show("Quantidade invalida.", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            txtQtdPed.Focus();
+            return;
+        }
 
         try
         {
-            var cab = new Pedido
+            var pedido = new Pedido
             {
-                NumPed = int.Parse(txtNumPed.Text),
-                DataPed = DateTime.TryParse(txtDataPed.Text, out var dp) ? dp : DateTime.Now,
+                NumPed = numPed,
                 CdCli = txtCdCli.Text.Trim(),
-                RazSocCli = lblRazSocCli.Text,
-                NumPedCli = txtNumPedCli.Text,
-                CondPgto = txtCondPgto.Text,
-                CdStPed = 10,
-                ValorTotal = decimal.TryParse(txtValorTotal.Text, out var vt) ? vt : 0,
-                QtdTotal = decimal.TryParse(txtQtdTotal.Text, out var qt) ? qt : 0,
+                NumPedCli = txtNumPedCli.Text.Trim(),
+                NumPecaCli = txtNumPecaCli.Text.Trim(),
+                CdPro = cbCdPro.Text.Trim(),
+                CdStPed = int.TryParse(txtCdStPed.Text, out var st) ? st : 10,
+                DataPed = DateTime.TryParse(txtDataPed.Text, out var dataPed) ? dataPed : DateTime.Now,
+                DataEnt = dataEnt,
+                QtdPed = qtdPed,
+                QtdProc = DataHelpers.ToNullableDouble(txtQtdProc.Text) ?? 0,
+                QtdSaldo = DataHelpers.ToNullableDouble(txtQtdSaldo.Text) ?? qtdPed,
                 UserName = SessionManager.Ini.Usuario
             };
 
-            foreach (var item in _itens) item.NumPed = cab.NumPed;
-            _repo.GravarPedidoCompleto(cab, _itens);
-
+            _repo.Gravar(pedido);
             MessageBox.Show("Pedido gravado com sucesso!", "Crisflex", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LimparTela();
             NovoPedido();
+            CarregarGrid();
         }
         catch (Exception ex)
         {
@@ -754,32 +613,73 @@ public partial class FrmCmPedido : Form
 
     private void LimparTela()
     {
-        txtNumPed.Text = ""; txtDataPed.Text = ""; txtCdCli.Text = "";
-        lblRazSocCli.Text = ""; txtNumPedCli.Text = ""; txtCondPgto.Text = "";
-        txtValorTotal.Text = ""; txtQtdTotal.Text = ""; txtUserName.Text = "";
-        txtCdPro.Text = ""; txtDscPro.Text = ""; txtQtdItem.Text = "";
-        txtPrecoUnit.Text = ""; txtDataEntItem.Text = "";
-        _itens.Clear();
-        AtualizarGridItens();
-        CalcularTotais();
-        txtNumPed.Focus();
+        LimparCampos(true);
         CarregarGrid();
+    }
+
+    private void LimparCampos(bool limparNumero)
+    {
+        foreach (Control c in ValidationHelpers.TodosControles(this))
+        {
+            if (c is TextBox tb && (limparNumero || tb != txtNumPed))
+                tb.Text = "";
+        }
+        cbCdPro.Text = "";
+        cbCdPro.Items.Clear();
+        lblRazSocCli.Text = "";
+        txtNumPed.Focus();
     }
 
     private void Navegar(int passos)
     {
-        int num = int.TryParse(txtNumPed.Text, out var n) ? n : 0;
+        var num = int.TryParse(txtNumPed.Text, out var n) ? n : 0;
         try
         {
             var lista = passos > 0
                 ? _repo.ListarAPartir(num, passos > 1 ? passos - 1 : 0)
-                : _repo.ListarAte(num == 0 ? 999999 : num, passos < -1 ? -passos - 1 : 0);
+                : _repo.ListarAte(num == 0 ? 999999999 : num, passos < -1 ? -passos - 1 : 0);
 
             if (lista.Count > 0)
                 PreencherPedido(lista[0]);
             else
                 stbLabel.Text = "Fim da selecao.";
         }
-        catch { stbLabel.Text = "Nenhum registro."; }
+        catch (Exception ex) { stbLabel.Text = "Erro: " + ex.Message; }
+    }
+
+    private void ValidarData(TextBox campo)
+    {
+        if (string.IsNullOrWhiteSpace(campo.Text)) return;
+        if (DateTime.TryParse(campo.Text, out _))
+            RestaurarCampo(campo);
+        else
+            MarcarInvalido(campo);
+    }
+
+    private void AtualizarSaldoPelaQuantidade()
+    {
+        if (DataHelpers.TryParseDouble(txtQtdPed.Text, out var qtd))
+        {
+            txtQtdPed.Text = qtd.ToString("N0");
+            if (string.IsNullOrWhiteSpace(txtQtdSaldo.Text))
+                txtQtdSaldo.Text = qtd.ToString("N0");
+        }
+        else if (!string.IsNullOrWhiteSpace(txtQtdPed.Text))
+        {
+            MarcarInvalido(txtQtdPed);
+        }
+    }
+
+    private void MarcarInvalido(Control c)
+    {
+        c.BackColor = Color.Red;
+        c.ForeColor = Color.White;
+    }
+
+    private void RestaurarCampo(Control c)
+    {
+        var th = ThemeManager.GetTheme(_currentTheme);
+        c.BackColor = c is ComboBox ? th.ComboBoxBackColor : th.TextBoxBackColor;
+        c.ForeColor = c is ComboBox ? th.ComboBoxForeColor : th.TextBoxForeColor;
     }
 }

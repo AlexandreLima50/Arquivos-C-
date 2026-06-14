@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+
+*.user
+*.suo
+*.rsuser
+
+db_result.txt
+erro_conexao_diagnostico.txt
+query_db*.sql
+query_tables*.py
+run_query.bat
+tmp_query_db.csx
